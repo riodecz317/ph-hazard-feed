@@ -1,11 +1,16 @@
 name: screen
 
 # Every 3 hours (minute 17, off the busy top of the hour) + a manual "Run workflow"
-# button, which is the on-demand email. Manual runs never count against the weekly plan.
+# button, which is the on-demand email. Manual and inbox runs never count against the
+# weekly plan. All automated email is sent from here (the Claude run no longer emails).
 on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+  # The Claude run hands over outage rows by pushing data/inbox.csv; GitHub emails them.
+  push:
+    branches: [main]
+    paths: [data/inbox.csv]
 
 permissions:
   contents: write   # commit data/
@@ -29,7 +34,7 @@ jobs:
 
       - name: Fetch, append, plan check, email
         env:
-          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
+          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'inbox' || 'scheduled' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
@@ -46,7 +51,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'inbox' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do
             git pull --rebase --quiet && git push && exit 0
             sleep 5

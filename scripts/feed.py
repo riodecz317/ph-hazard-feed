@@ -5,7 +5,8 @@ Python 3.12 standard library only (no pip install), so a run costs nothing but
 a minute of GitHub Actions time.
 
 Environment (all optional; set as GitHub Actions secrets / variables):
-  RUN_MODE        "scheduled" (default) or "manual" (workflow_dispatch)
+  RUN_MODE        "scheduled" (default), "manual" (workflow_dispatch) or "inbox" (the
+                  Claude run pushed outage rows; emails like scheduled, never counts)
   SMTP_USER       mailbox that sends the email (e.g. a Gmail address)
   SMTP_PASS       its app password (Gmail: Google Account > Security > App passwords)
   SMTP_HOST/PORT  default smtp.gmail.com / 465
@@ -354,7 +355,26 @@ def phivolcs() -> tuple[list[dict], set[str] | None]:
     return rows, seen
 
 
-SOURCES = {"usgs": usgs, "gdacs": gdacs, "pagasa": pagasa, "phivolcs": phivolcs}
+INBOX_PATH = ROOT / "data" / "inbox.csv"
+
+
+def inbox() -> tuple[list[dict], set[str] | None]:
+    """Rows handed over by the Claude run (power, internet and system outages, which have
+    no keyless source). The Claude run appends them to data/inbox.csv in the 23 columns and
+    pushes; that push starts this workflow, which adds and emails them like any other row.
+    The inbox is never rewritten: rows already in rawHazard.csv are skipped by the row key,
+    so the two writers never conflict. Its events close only by an explicit Cleared row."""
+    if not INBOX_PATH.exists():
+        return [], None
+    with INBOX_PATH.open(newline="", encoding="utf-8-sig") as f:
+        rd = csv.DictReader(f)
+        missing = [c for c in ("Event ID", "Hazard Type", "Status") if c not in (rd.fieldnames or [])]
+        if missing:
+            raise SourceError(f"inbox.csv header is missing {missing}")
+        return [row(**{c: (r.get(c) or "").strip() for c in COLUMNS}) for r in rd if (r.get("Event ID") or "").strip()], None
+
+
+SOURCES = {"usgs": usgs, "gdacs": gdacs, "pagasa": pagasa, "phivolcs": phivolcs, "inbox": inbox}
 
 
 # --------------------------------------------------------------------------- normalize
@@ -531,7 +551,7 @@ def main() -> int:
     broken = {s.strip() for s in os.environ.get("FEED_BREAK", "").split(",") if s.strip()}
     fetched, seen = [], {}
     for name, fn in SOURCES.items():
-        if os.environ.get("FEED_NO_NET") == "1":
+        if os.environ.get("FEED_NO_NET") == "1" and name != "inbox":
             continue
         try:
             if name in broken:

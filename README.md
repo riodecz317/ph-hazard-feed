@@ -11,7 +11,7 @@ There are two ways the feed runs:
 | Schedule | Every 3 hours + on demand | See `SCHEDULED_RUN.md` |
 | Page | `index.html` on GitHub Pages | `app/ph-hazard-feed.html` (private claude.ai artifact) |
 
-To spend less, let the free pipeline handle storms, earthquakes and volcanoes, and keep the Claude run for outages only (once a day is enough).
+**All automated email is sent by GitHub.** The Claude run no longer emails: it appends its new outage rows to `data/inbox.csv` and pushes, which starts the workflow, and GitHub adds and emails them like any other row (Claude falls back to Gmail only if its push fails). To spend less, keep the Claude run for outages only (once a day is enough).
 
 ## Files
 
@@ -20,6 +20,7 @@ To spend less, let the free pipeline handle storms, earthquakes and volcanoes, a
 | `scripts/feed.py` | One screening run: fetch → normalize → append → plan check → email → run log. Python 3.12 standard library only (no `pip install`). |
 | `.github/workflows/screen.yml` | Runs `feed.py` every 3 hours (minute 17) and from the **Run workflow** button; commits `data/` only when it changed. |
 | `data/rawHazard.csv` | The rows, in the worksheet's 23 columns and its date format (`m/d/yyyy hh:mm`, Philippine time). Append-only. |
+| `data/inbox.csv` | Outage rows handed over by the Claude run (append-only). A push to it starts the workflow. |
 | `data/runs.json` | Run log (last 200): new rows, sources not reached, email result, plan count. |
 | `config/plan.json` | `{"weekly_limit": 56}`: how many scheduled runs may run per week (Monday 00:00 UTC to Monday). 56 = every 3 hours all week. |
 | `index.html` | The phone-friendly page: status strip, hazard cards, filters, table, Copy Filtered Rows, run log, plan, Email Update Now. Reads the files above. |

@@ -10,7 +10,7 @@ Each scheduled run follows this file. The runs come back into the Claude Code se
 | Morning task | `trig_01QNi43oyoXvgcDMeVD9eyeC`, 6:40 AM US Eastern daily |
 | Midday task | `trig_016GYUaE1tnfPg44q9CVxtV8`, 11:41 AM US Eastern daily |
 | Hourly task | `trig_018bFDeAD74n9ma31RCys5AC`, every hour at :48, **enabled only while a calamity is ongoing** (step 5) |
-| Email to | the addresses saved in the app's **Email Alerts** form (`settings/email`); with none saved, the user's own Claude account address (from the session's account context; not written in this repo) |
+| Email | Sent by GitHub Actions to the repo's `ALERT_TO` secret (step 6). The app's **Email Alerts** addresses are used only by its manual **Send Email Now** button and by step 6's fallback. |
 
 Modes: `morning` and `midday` are full sweeps. `hourly` is a focused check that only runs while hourly screening is on.
 
@@ -66,21 +66,23 @@ Hourly screening is **on** when any of these hold, otherwise **off**:
 
 Then call `update_trigger` on the hourly task with `enabled` matching `on` (ToolSearch `select:mcp__claude-code-remote__update_trigger` if it isn't loaded). Do this every run, so a missed toggle corrects itself.
 
-## 6. Email, only when something is new
+## 6. Hand new outage rows to GitHub (GitHub sends the email)
 
-Send an email when **any** of these is true: `newCount > 0`; an event was cleared; hourly screening switched on or off. Otherwise send nothing.
+**This run sends no email of its own.** All automated email comes from the free GitHub Actions pipeline in this repo (`scripts/feed.py`), which already covers storms, earthquakes and volcanoes. This run hands it only the rows GitHub can't fetch: **Power outage, Internet outage and System outage** rows that are new this run (including their `Cleared` rows).
 
-First `get` `settings/email` from the app (only the owner can read or write it):
-- `enabled: false` → send nothing; set the run's `emailed: false` with `emailNote: "Emails turned off in the app"`.
-- `recipients` with at least one address → send to those addresses (in `to`; nobody else).
-- no document, or an empty list → send to the user's own Claude account address.
+If there are none, skip this step.
 
-Use `mcp__Gmail__send_message`:
-- **Subject:** `PH Hazard Feed: <n> new rows · <headline>`, where the headline is the most important change, e.g. `Typhoon Ada Signal No. 3`, `Mayon raised to Alert Level 4`, `Hourly screening on`, `Rosal cleared`.
-- **htmlBody:** a short list of what changed; the active hazards with their signal or alert level; the screening mode (twice daily or hourly, with the reason); a link to the app; one line saying the attached CSV holds the new rows in rawHazard format, ready to paste under the last row, and that the app's Copy Filtered Rows button gives the same. Plain `body` with the same text.
+Otherwise, in `/home/user/ph-hazard-feed`:
+1. `git pull --rebase` (the GitHub bot commits to `data/` between runs).
+2. Append those rows to `data/inbox.csv`, below its header: the 23 rawHazard columns in the header's order, written with a CSV writer (quote fields that hold commas or quotes), same values as the `runs` doc. Never edit or remove existing lines; GitHub skips rows it already has.
+3. Commit only that file: `git add data/inbox.csv && git commit -m "inbox: <n> outage rows (<run id>)"`, then `git push`. If the push is rejected, `git pull --rebase` and push again, at most 3 times.
+
+The push starts the GitHub workflow, which adds the rows to `data/rawHazard.csv` and emails them to the repo's `ALERT_TO` secret within about two minutes. Set the run's `emailed: true` with `emailNote: "Handed to GitHub (inbox push)"`.
+
+**Fallback, only if the push still fails** (no write access, network): email the outage rows yourself so no outage alert is lost. Get `settings/email` from the app; with `enabled: false` send nothing; otherwise use `mcp__Gmail__send_message` to its `recipients` (or, with none saved, the user's own Claude account address), subject `PH Hazard Feed: <n> outage rows · <headline>`, a short list of the rows, and the rows attached as a rawHazard CSV. Set `emailed: true`, `emailNote: "GitHub push failed: emailed from Gmail"`, and name the push error in the run summary.
 - **Attachment:** the new rows as `rawHazard_update_<yyyymmdd_hhmm>.csv` (23 columns, header, UTF-8), as a file reference `sha256:<64 lowercase hex>:<absolute path>` (compute the hash with `sha256sum`). No attachment when there are no new rows.
 
-Mark the run document `emailed: true` once the tool returns a message id. If sending fails or the Gmail tools are missing, set `emailed: false` with `emailNote` and say so in the reply; never say an email was sent without the message id.
+In the fallback, mark `emailed: true` only once the Gmail tool returns a message id; if it fails or the Gmail tools are missing, set `emailed: false` with `emailNote` and say so in the reply. Never say an email was sent without that.
 
 ## 6b. Log usage (every run that fetched)
 
@@ -91,10 +93,10 @@ After step 2, every run that reached the fetch (including hourly runs with no ne
 
 ## 7. Reply
 
-End the turn with three short lines: rows added (and by event), screening mode, email sent or not. Nothing else; the user reads the app and the email.
+End the turn with three short lines: rows added (and by event), screening mode, outage rows handed to GitHub (or emailed by the fallback) or none. Nothing else; the user reads the app and the email.
 
 ## If something breaks
 
 - `ArtifactData` refuses a write because the version changed: re-read that document and redo the write once.
-- The app URL no longer opens, or the database is gone: still fetch and email the CSV, and say in the email that the app was not updated.
+- The app URL no longer opens, or the database is gone: still fetch and hand the outage rows to GitHub (step 6), and say in the reply that the app was not updated.
 - A source host is blocked: record it in `blocked`; don't widen the network from a scheduled run.
