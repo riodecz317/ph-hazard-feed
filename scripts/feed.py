@@ -5,8 +5,9 @@ Python 3.12 standard library only (no pip install), so a run costs nothing but
 a minute of GitHub Actions time.
 
 Environment (all optional; set as GitHub Actions secrets / variables):
-  RUN_MODE        "scheduled" (default), "manual" (workflow_dispatch) or "inbox" (the
-                  Claude run pushed outage rows; emails like scheduled, never counts)
+  RUN_MODE        "scheduled" (default; hourly), "manual" (workflow_dispatch), or
+                  "report" (an outage report issue was opened or closed; emails like
+                  scheduled, never counts against the plan)
   SMTP_USER       mailbox that sends the email (e.g. a Gmail address)
   SMTP_PASS       its app password (Gmail: Google Account > Security > App passwords)
   SMTP_HOST/PORT  default smtp.gmail.com / 465
@@ -359,11 +360,11 @@ INBOX_PATH = ROOT / "data" / "inbox.csv"
 
 
 def inbox() -> tuple[list[dict], set[str] | None]:
-    """Rows handed over by the Claude run (power, internet and system outages, which have
-    no keyless source). The Claude run appends them to data/inbox.csv in the 23 columns and
-    pushes; that push starts this workflow, which adds and emails them like any other row.
-    The inbox is never rewritten: rows already in rawHazard.csv are skipped by the row key,
-    so the two writers never conflict. Its events close only by an explicit Cleared row."""
+    """Outage rows reported by people (power, internet and system outages have no keyless
+    source). scripts/outage.py appends one row per Report Outage issue (Active when opened,
+    Cleared when closed); a hand edit of data/inbox.csv works too. Rows already in
+    rawHazard.csv are skipped by the row key, so the inbox is never rewritten. Its events
+    close only by an explicit Cleared row."""
     if not INBOX_PATH.exists():
         return [], None
     with INBOX_PATH.open(newline="", encoding="utf-8-sig") as f:
@@ -371,7 +372,8 @@ def inbox() -> tuple[list[dict], set[str] | None]:
         missing = [c for c in ("Event ID", "Hazard Type", "Status") if c not in (rd.fieldnames or [])]
         if missing:
             raise SourceError(f"inbox.csv header is missing {missing}")
-        return [row(**{c: (r.get(c) or "").strip() for c in COLUMNS}) for r in rd if (r.get("Event ID") or "").strip()], None
+        return [dict(row(**{c: (r.get(c) or "").strip() for c in COLUMNS}), _inbox=True)
+                for r in rd if (r.get("Event ID") or "").strip()], None
 
 
 SOURCES = {"usgs": usgs, "gdacs": gdacs, "pagasa": pagasa, "phivolcs": phivolcs, "inbox": inbox}
@@ -527,13 +529,35 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
         return False, f"Email failed: {type(e).__name__}"
 
 
+# --------------------------------------------------------------------------- schedule
+def us_eastern(dt: datetime) -> datetime:
+    """US Eastern time without tzdata: DST from the 2nd Sunday of March 2:00 to the
+    1st Sunday of November 2:00 (local)."""
+    u = dt.astimezone(timezone.utc)
+    y = u.year
+    mar = datetime(y, 3, 8 + (6 - datetime(y, 3, 8).weekday()) % 7, 7, tzinfo=timezone.utc)   # 2:00 EST
+    nov = datetime(y, 11, 1 + (6 - datetime(y, 11, 1).weekday()) % 7, 6, tzinfo=timezone.utc)  # 2:00 EDT
+    return u.astimezone(timezone(timedelta(hours=-4 if mar <= u < nov else -5)))
+
+
+SWEEPS = {6: "morning", 11: "midday"}  # ET hours of the daily sweeps (6:40 AM, 11:41 AM)
+
+
+def sweep_name() -> str | None:
+    """The workflow fires hourly at minute 40. A run counts as the morning or midday sweep
+    when it fired in the 6 or 11 o'clock ET slot; subtracting 40 minutes keeps a run that
+    GitHub started up to an hour late in its own slot."""
+    return SWEEPS.get(us_eastern(NOW - timedelta(minutes=40)).hour)
+
+
 # --------------------------------------------------------------------------- run
 def main() -> int:
     mode = os.environ.get("RUN_MODE", "scheduled")
-    plan = load_json(PLAN_PATH, {"weekly_limit": 56})
-    limit = int(plan.get("weekly_limit", 56))
+    plan = load_json(PLAN_PATH, {"weekly_limit": 168})
+    limit = int(plan.get("weekly_limit", 168))
     runs = load_json(RUNS_PATH, [])
-    entry = {"at": NOW.isoformat(timespec="seconds"), "mode": mode, "newCount": 0,
+    sweep = sweep_name() if mode == "scheduled" else None
+    entry = {"at": NOW.isoformat(timespec="seconds"), "mode": sweep or mode, "newCount": 0,
              "warnings": [], "emailed": False, "emailNote": ""}
 
     used = scheduled_runs_this_week() if mode == "scheduled" else None
@@ -573,10 +597,20 @@ def main() -> int:
     fetched = [r for r in drop_duplicate_quakes(fetched)
                if r["Hazard Type"] != "Earthquake" or in_ph(r["Latitude"], r["Longitude"])]
     have = {key(r) for r in existing}
+    have_exact = {key(r) + (r["Issued"],) for r in existing}
     last = latest_by_event(existing)
     new = []
     for r in fetched:
         prev = last.get(r["Event ID"])
+        if r.get("_inbox"):
+            # Inbox lines are read on every run: add each line exactly once (its key and
+            # Issued time), in file order, so a reopened outage can be Active again.
+            if key(r) + (r["Issued"],) not in have_exact:
+                have.add(key(r))
+                have_exact.add(key(r) + (r["Issued"],))
+                new.append(r)
+                last[r["Event ID"]] = r
+            continue
         if r["Hazard Type"] == "Earthquake":
             if prev is not None:
                 continue  # a quake is written once; it closes by age (closing_rows)
@@ -585,7 +619,8 @@ def main() -> int:
                 r["Status"] = "Cleared"  # an old quake first seen now: record it closed
         elif r["Status"] == "Cleared" and (prev is None or prev["Status"] == "Cleared"):
             continue  # don't open a history with a Cleared row
-        if key(r) not in have:
+        # New key, or back to a status seen before (e.g. a volcano cleared, then raised again)
+        if key(r) not in have or (prev is not None and prev["Status"] != r["Status"]):
             have.add(key(r))
             new.append(r)
             last[r["Event ID"]] = r
@@ -613,13 +648,13 @@ def main() -> int:
     entry["emailed"], entry["emailNote"] = ok, note
     print(f"email: {note}")
 
-    # Log the run when it changed something; otherwise once a week as a heartbeat, which
-    # also keeps GitHub from disabling the schedule after 60 quiet days.
+    # Log the run when it changed something, and always for the morning and midday sweeps
+    # (a twice-daily heartbeat, which also keeps GitHub from disabling the schedule).
     # A source that stays broken is logged when it starts failing, not on every run.
     prev_at = datetime.fromisoformat(runs[0]["at"]) if runs else None
     warned = {w["source"] for w in entry["warnings"]}
     warned_before = {w["source"] for w in runs[0].get("warnings", [])} if runs else set()
-    if (new or warned != warned_before or mode == "manual" or prev_at is None
+    if (new or sweep or warned != warned_before or mode == "manual" or prev_at is None
             or NOW - prev_at > timedelta(days=6)):
         write_runs(runs, entry)
     return 0

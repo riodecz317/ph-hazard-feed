@@ -1,0 +1,65 @@
+name: Report Outage
+description: Add a power, internet or system outage to the PH Hazard Feed. Close this issue when the outage ends.
+title: "Outage: "
+labels: [outage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submitting adds an **Active** row to the feed and emails it. **Close this issue when the outage ends**; that adds the **Cleared** row and emails it. Only the repo owner and collaborators can report.
+  - type: dropdown
+    id: type
+    attributes:
+      label: Outage type
+      options:
+        - Power outage
+        - Internet outage
+        - System outage
+    validations:
+      required: true
+  - type: input
+    id: what
+    attributes:
+      label: What is out
+      placeholder: "e.g. Meralco unscheduled interruption, PLDT fiber down"
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      placeholder: "e.g. Quezon City, Iloilo City, Cebu province"
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider
+      placeholder: "e.g. Meralco, NGCP, PLDT, Globe, Converge"
+  - type: input
+    id: started
+    attributes:
+      label: Started (Philippine time)
+      description: "12/11/2026 08:30, or just 08:30 for today. Leave blank for now."
+  - type: input
+    id: restore
+    attributes:
+      label: Expected restoration (Philippine time)
+  - type: input
+    id: account
+    attributes:
+      label: Account
+  - type: input
+    id: site
+    attributes:
+      label: Office site
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: For a system outage, the system or tool that is down.
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: An advisory or post about it, if there is one.

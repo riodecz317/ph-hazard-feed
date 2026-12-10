@@ -1,20 +1,21 @@
 name: screen
 
-# Every 3 hours (minute 17, off the busy top of the hour) + a manual "Run workflow"
-# button, which is the on-demand email. Manual and inbox runs never count against the
-# weekly plan. All automated email is sent from here (the Claude run no longer emails).
+# Hourly at minute 40. The 6:40 AM and 11:40 AM US Eastern runs are the daily sweeps
+# (always logged); the rest log only when something changed. Hourly costs nothing on a
+# public repo, so there is no separate calamity mode: every hour is a full check.
+# Also runs from the "Run workflow" button (on-demand email; never counts against the
+# weekly plan) and when a Report Outage issue is opened, reopened or closed.
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "40 * * * *"
   workflow_dispatch:
-  # The Claude run hands over outage rows by pushing data/inbox.csv; GitHub emails them.
-  push:
-    branches: [main]
-    paths: [data/inbox.csv]
+  issues:
+    types: [opened, reopened, closed]
 
 permissions:
   contents: write   # commit data/
   actions: read     # count this week's scheduled runs for the plan limit
+  issues: write     # reply on outage reports
 
 concurrency:
   group: screen
@@ -22,6 +23,12 @@ concurrency:
 
 jobs:
   screen:
+    # Issues only when labelled "outage" and written by the owner or a collaborator:
+    # this repo is public, and a stranger's issue must not add rows or send email.
+    if: >-
+      github.event_name != 'issues' || (
+        contains(github.event.issue.labels.*.name, 'outage') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,11 +37,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # No pip install: scripts/feed.py uses the standard library only.
+      # No pip install: the scripts use the standard library only.
+
+      - name: Read outage report
+        id: outage
+        if: github.event_name == 'issues'
+        run: python scripts/outage.py
 
       - name: Fetch, append, plan check, email
         env:
-          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'inbox' || 'scheduled' }}
+          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'report' || 'scheduled' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
@@ -51,9 +63,24 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'inbox' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'outage report' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do
             git pull --rebase --quiet && git push && exit 0
             sleep 5
           done
           exit 1
+
+      - name: Reply on the outage report
+        if: github.event_name == 'issues' && steps.outage.outputs.event_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUMBER: ${{ github.event.issue.number }}
+          EVENT_ID: ${{ steps.outage.outputs.event_id }}
+          STATUS: ${{ steps.outage.outputs.status }}
+        run: |
+          if [ "$STATUS" = "Cleared" ]; then
+            msg="Added the **Cleared** row for \`$EVENT_ID\` and emailed it."
+          else
+            msg="Added to the feed as \`$EVENT_ID\` (Active) and emailed. **Close this issue when the outage ends** to clear it."
+          fi
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$msg"

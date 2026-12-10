@@ -198,7 +198,7 @@ html{scroll-behavior:smooth}
   </div>
   <div class="erow"><button class="btn ghost" id="dl" hidden>Download CSV</button></div>
  </div>
- <nav class="secnav" id="secnav" aria-label="Sections"><a href="#cards">Overview</a><a href="#rows-card">Rows</a><a href="#log-card">Run Log</a><a href="#plan-card">Plan</a><a href="#email-card">Email</a></nav>
+ <nav class="secnav" id="secnav" aria-label="Sections"><a href="#cards">Overview</a><a href="#rows-card">Rows</a><a href="#log-card">Run Log</a><a href="#outage-card">Outages</a><a href="#plan-card">Plan</a><a href="#email-card">Email</a></nav>
  <div class="strip" id="strip"><div class="st"><b>Status</b><span>Loading data…</span></div></div>
 
  <div class="cards" id="cards" aria-label="Events by hazard type"></div>
@@ -222,6 +222,12 @@ html{scroll-behavior:smooth}
   <div class="thead"><h2>Run Log</h2><span class="meta" id="lmeta"></span><button class="btn ghost" id="cp2">Copy</button></div>
   <div class="scroll"><table class="stack" id="t2"><thead></thead><tbody></tbody></table></div>
  </div>
+ <div class="tcard" id="outage-card">
+  <div class="thead"><h2>Report Outage</h2><span class="meta">Power, internet or system</span></div>
+  <div class="pad"><p class="note" style="margin-bottom:12px">Outages have no free automatic source, so they come from reports. Fill in the short form on GitHub: it adds an <b>Active</b> row and emails it. <b>Close the report when the outage ends</b> to add the <b>Cleared</b> row. Only the repo owner and collaborators can report.</p>
+  <div class="erow"><a class="btn" id="rep" target="_blank" rel="noopener">Report Outage</a><a class="btn ghost" id="openout" target="_blank" rel="noopener">Open Outage Reports</a></div></div>
+ </div>
+
  <div class="tcard" id="plan-card">
   <div class="thead"><h2>Weekly Plan Limit</h2><span class="meta">Scheduled runs this week</span><a class="btn ghost" id="plan-edit" target="_blank" rel="noopener">Change Limit</a></div>
   <div class="pad"><div class="wkr"><span>Scheduled Runs</span><span class="bar"><i id="plan-bar" style="width:0%"></i></span><span class="num" id="plan-n">–</span></div>
@@ -230,11 +236,11 @@ html{scroll-behavior:smooth}
 
  <div class="tcard" id="email-card">
   <div class="thead"><h2>Email Update Now</h2><span class="meta">On demand · never counts against the plan</span></div>
-  <div class="pad"><p class="note" style="margin-bottom:12px">Emails the active hazards (latest row of each open event) to the addresses in the repo's <b>ALERT_TO</b> secret, then runs a normal screening. On GitHub, tap <b>Run workflow</b>, then <b>Run workflow</b> again; the email arrives within about two minutes.</p>
+  <div class="pad"><p class="note" style="margin-bottom:12px">Emails the active hazards (latest row of each open event) to the addresses in the repo's <b>ALERT_TO</b> secret, then runs a normal check. On GitHub, tap <b>Run workflow</b>, then <b>Run workflow</b> again; the email arrives within about two minutes.</p>
   <a class="btn" id="wf" target="_blank" rel="noopener">Open Run Workflow on GitHub</a></div>
  </div>
 
- <p class="foot">Copy gives all 23 rawHazard columns, tab-separated and in the worksheet's own date format, ready to paste under the last row in Excel. Issued times are Philippine time (UTC+8); run times are US Eastern. Sources: USGS, GDACS, PAGASA and PHIVOLCS public pages; outages come from the separate Claude run.</p>
+ <p class="foot">Copy gives all 23 rawHazard columns, tab-separated and in the worksheet's own date format, ready to paste under the last row in Excel. Issued times are Philippine time (UTC+8); run times are US Eastern. Sources: USGS, GDACS, PAGASA and PHIVOLCS public pages; outages come from Report Outage.</p>
 </div></div>
 <button class="totop" id="totop" type="button" aria-label="Back to top" hidden>Top</button>
 <script>
@@ -267,7 +273,9 @@ function pass(r,skip){
 function rebuild(){
  ROWS=[];
  for(const run of RUNS){const rows=Array.isArray(run.rows)?run.rows:[];rows.forEach((r,i)=>ROWS.push(Object.assign({},r,{_run:run._label,_runAt:run.at||"",_i:i})))}
- CLEARED=new Set(ROWS.filter(r=>String(r.status||"").toLowerCase()==="cleared").map(r=>r.id));
+ // An event is closed when its latest row (CSV order) is Cleared, so a reopened outage shows as open again.
+ const lastRow=new Map();ROWS.forEach(r=>{const p=lastRow.get(r.id);if(!p||(r._n??0)>=(p._n??0))lastRow.set(r.id,r)});
+ CLEARED=new Set([...lastRow.values()].filter(r=>String(r.status||"").toLowerCase()==="cleared").map(r=>r.id));
  for(const k in FDEF){const vals=new Set(ROWS.map(FDEF[k].get));for(const v of [...F[k]])if(!vals.has(v))F[k].delete(v)}
 }
 function render(){renderStrip();renderCards();renderFilters();renderTable();renderLog();renderPlan()}
@@ -276,7 +284,7 @@ function renderStrip(){
  const el=$("strip");
  if(!loaded){return}
  const last=RUNS[0];const parts=[];
- parts.push(`<div class="st"><b>Screening</b><span>Every 3 Hours</span><div class="foot">GitHub Actions, free; email on demand any time</div></div>`);
+ parts.push(`<div class="st"><b>Screening</b><span>Every Hour</span><div class="foot">Daily sweeps 6:40 AM and 11:40 AM ET; GitHub Actions, free</div></div>`);
  if(DATA_ERR)parts.push(`<div class="st warn"><b>Data</b><span>${esc(DATA_ERR)}</span><div class="foot">The first scheduled run creates the data files.</div></div>`);
  if(last){const age=(Date.now()-new Date(last.at).getTime())/864e5;
   parts.push(`<div class="st ${age>3?"warn":""}"><b>Last Logged Run</b><span>${esc(etFmt(last.at))}</span><div class="foot">${esc(titleCase(last.mode||"run"))} · ${plural(+last.newCount||0,"new row","new rows")}${age>3?" · over 3 days old":""}</div><div class="foot"><a href="#log-card">Open the run log</a></div></div>`)}
@@ -409,7 +417,7 @@ function renderPlan(){
   (PLAN.refused?`${plural(PLAN.refused,"scheduled run was","scheduled runs were")} refused this week. `:"")+
   `Manual runs never count. Change the limit in config/plan.json.`+(PLAN.src==="log"?" Count taken from the run log.":"");
 }
-$("wf").href=WF_URL;$("plan-edit").href=`https://github.com/${REPO}/edit/main/config/plan.json`;
+$("wf").href=WF_URL;$("rep").href=`https://github.com/${REPO}/issues/new?template=outage.yml`;$("openout").href=`https://github.com/${REPO}/issues?q=is%3Aissue+is%3Aopen+label%3Aoutage`;$("plan-edit").href=`https://github.com/${REPO}/edit/main/config/plan.json`;
 
 // ---- Downloads ----
 $("dl").hidden=false;

@@ -1,5 +1,7 @@
 # PH Hazard Feed: scheduled run book
 
+> **Paused since 2026-12-11.** The feed now runs entirely on GitHub Actions at no cost (see `README.md`); outages come from the Report Outage form. The three Claude tasks below are paused, not deleted. If one is turned back on, it follows this file as before, and step 6 hands its outage rows to GitHub through `data/inbox.csv`.
+
 Each scheduled run follows this file. The runs come back into the Claude Code session that set them up (its scheduled tasks are bound to it), because that session holds the Gmail connector and the app's database; scheduled tasks in this organization cannot carry connectors into a fresh session.
 
 | | |
@@ -77,7 +79,7 @@ Otherwise, in `/home/user/ph-hazard-feed`:
 2. Append those rows to `data/inbox.csv`, below its header: the 23 rawHazard columns in the header's order, written with a CSV writer (quote fields that hold commas or quotes), same values as the `runs` doc. Never edit or remove existing lines; GitHub skips rows it already has.
 3. Commit only that file: `git add data/inbox.csv && git commit -m "inbox: <n> outage rows (<run id>)"`, then `git push`. If the push is rejected, `git pull --rebase` and push again, at most 3 times.
 
-The push starts the GitHub workflow, which adds the rows to `data/rawHazard.csv` and emails them to the repo's `ALERT_TO` secret within about two minutes. Set the run's `emailed: true` with `emailNote: "Handed to GitHub (inbox push)"`.
+The next hourly GitHub run (within an hour) adds the rows to `data/rawHazard.csv` and emails them to the repo's `ALERT_TO` secret. Set the run's `emailed: true` with `emailNote: "Handed to GitHub (inbox push)"`.
 
 **Fallback, only if the push still fails** (no write access, network): email the outage rows yourself so no outage alert is lost. Get `settings/email` from the app; with `enabled: false` send nothing; otherwise use `mcp__Gmail__send_message` to its `recipients` (or, with none saved, the user's own Claude account address), subject `PH Hazard Feed: <n> outage rows · <headline>`, a short list of the rows, and the rows attached as a rawHazard CSV. Set `emailed: true`, `emailNote: "GitHub push failed: emailed from Gmail"`, and name the push error in the run summary.
 - **Attachment:** the new rows as `rawHazard_update_<yyyymmdd_hhmm>.csv` (23 columns, header, UTF-8), as a file reference `sha256:<64 lowercase hex>:<absolute path>` (compute the hash with `sha256sum`). No attachment when there are no new rows.

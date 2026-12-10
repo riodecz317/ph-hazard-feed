@@ -2,30 +2,31 @@
 
 Philippine hazard data (storms, earthquakes, volcano alert levels, power and internet outages) turned into new rows for the **rawHazard** sheet of `CPL_Masterfile_WeeklyConsolidated.xlsx`, which feeds the Clinical Heatmap BCP forecast card.
 
-There are two ways the feed runs:
+It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Pages shows the page, and outages come from a Report Outage form. It uses no Claude usage. The earlier Claude scheduled tasks are paused (see `SCHEDULED_RUN.md`).
 
-| | Free pipeline (GitHub Actions) | Claude run (scheduled Claude Code tasks) |
-|---|---|---|
-| Covers | Storms (GDACS, PAGASA), earthquakes (USGS, PHIVOLCS), volcanoes (PHIVOLCS, GDACS) | Everything, including power and internet outages, which have no free machine-readable source |
-| Cost | $0: about 1 minute of Actions time per run; Actions is free and unlimited on a public repo | Claude usage per run |
-| Schedule | Every 3 hours + on demand | See `SCHEDULED_RUN.md` |
-| Page | `index.html` on GitHub Pages | `app/ph-hazard-feed.html` (private claude.ai artifact) |
-
-**All automated email is sent by GitHub.** The Claude run no longer emails: it appends its new outage rows to `data/inbox.csv` and pushes, which starts the workflow, and GitHub adds and emails them like any other row (Claude falls back to Gmail only if its push fails). To spend less, keep the Claude run for outages only (once a day is enough).
+| | |
+|---|---|
+| Storms, earthquakes, volcanoes | Fetched automatically every hour from GDACS, PAGASA, USGS and PHIVOLCS |
+| Power, internet, system outages | Reported with the **Report Outage** form (a GitHub issue): opening it adds an Active row, closing it adds the Cleared row. There is no free automatic source: NGCP blocks automated readers and Meralco's advisories need JavaScript. |
+| Schedule | Hourly at minute 40. The 6:40 AM and 11:40 AM US Eastern runs are the daily sweeps and are always logged. Hourly costs nothing on a public repo, so every hour is a full check (no separate calamity mode). GitHub may start a scheduled run 5 to 30 minutes late. |
+| Email | Only when rows are added; plus **Email Update Now** on demand |
+| Cost | $0 |
 
 ## Files
 
 | Path | What it is |
 |---|---|
 | `scripts/feed.py` | One screening run: fetch → normalize → append → plan check → email → run log. Python 3.12 standard library only (no `pip install`). |
-| `.github/workflows/screen.yml` | Runs `feed.py` every 3 hours (minute 17) and from the **Run workflow** button; commits `data/` only when it changed. |
+| `scripts/outage.py` | Turns a Report Outage issue into a row in `data/inbox.csv`. |
+| `.github/workflows/screen.yml` | Runs hourly, from the **Run workflow** button, and when an outage report is opened, reopened or closed; commits `data/` only when it changed. |
+| `.github/ISSUE_TEMPLATE/outage.yml` | The Report Outage form. |
 | `data/rawHazard.csv` | The rows, in the worksheet's 23 columns and its date format (`m/d/yyyy hh:mm`, Philippine time). Append-only. |
-| `data/inbox.csv` | Outage rows handed over by the Claude run (append-only). A push to it starts the workflow. |
+| `data/inbox.csv` | Outage rows from reports (append-only; each line is added to the feed once). |
 | `data/runs.json` | Run log (last 200): new rows, sources not reached, email result, plan count. |
-| `config/plan.json` | `{"weekly_limit": 56}`: how many scheduled runs may run per week (Monday 00:00 UTC to Monday). 56 = every 3 hours all week. |
-| `index.html` | The phone-friendly page: status strip, hazard cards, filters, table, Copy Filtered Rows, run log, plan, Email Update Now. Reads the files above. |
-| `app/` | The claude.ai version of the page and its icons. |
-| `SCHEDULED_RUN.md` | Run book for the Claude run. |
+| `config/plan.json` | `{"weekly_limit": 168}`: how many scheduled runs may run per week (Monday 00:00 UTC to Monday). 168 = every hour all week. |
+| `index.html` | The phone-friendly page: status strip, hazard cards, filters, table, Copy Filtered Rows, run log, Report Outage, plan, Email Update Now. Reads the files above. |
+| `app/` | The earlier claude.ai version of the page and its icons (no longer updated). |
+| `SCHEDULED_RUN.md` | Run book of the paused Claude tasks, kept in case they are turned back on. |
 
 ## Setup (once)
 
@@ -38,6 +39,7 @@ There are two ways the feed runs:
    - Optional variable `PAGES_URL` if the page lives somewhere else. Other mail providers: also set `SMTP_HOST` / `SMTP_PORT` in the workflow (SSL, port 465).
 4. **If the first run can't push:** Settings → Actions → General → Workflow permissions → *Read and write permissions* (the workflow already asks for write access; an organization policy can block it).
 5. **First run:** Actions → *screen* → **Run workflow**. It fills `data/` and emails the active hazards.
+6. **People who report outages** must be the owner or a collaborator (Settings → Collaborators → Add people). Reports from anyone else are ignored, because the repo is public.
 
 ## Everyday use
 
@@ -50,6 +52,7 @@ There are two ways the feed runs:
 ## On an iPhone
 
 - **Open the feed:** in Safari, then Share → **Add to Home Screen**; it opens like an app with its own icon.
+- **Report an outage:** the page's **Report Outage** button opens the form; close the issue when the outage ends (the **GitHub** iPhone app works well for this).
 - **Email an update now:** the page's *Open Run Workflow on GitHub* → **Run workflow** twice. If GitHub's mobile view hides the button, tap **aA → Request Desktop Website**.
 - **Settings and secrets:** github.com in Safari with Request Desktop Website.
 
@@ -70,7 +73,7 @@ GitHub answers with an empty 204 when it works. The token can only start this re
 - Events close with a **Cleared** row: storms and volcanoes when a source that was read successfully no longer reports them (a source that failed never clears anything), and earthquakes 72 hours after the quake.
 - Earthquakes: magnitude 5.0+ in the Philippine box (lat 4–22, lon 114–128) in the last 7 days. The same quake from PHIVOLCS and USGS (within 15 minutes and 150 km) is kept once, as the USGS row. Change the magnitude with `FEED_MIN_MAG`.
 - Volcanoes: Alert Level 2 and above are open events.
-- Outages are not fetched here (no keyless source exists); the Claude run adds them.
+- Outages come only from Report Outage issues (no keyless source exists). Event ID `PO-`, `IO-` or `SO-` plus the issue number; Bulletin No. is the issue number.
 
 ## When a source breaks
 
