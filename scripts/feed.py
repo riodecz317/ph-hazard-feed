@@ -64,10 +64,44 @@ class SourceError(Exception):
 
 
 # --------------------------------------------------------------------------- helpers
+# Some government sites send only their own certificate, not the intermediate that
+# links it to a trusted root (PHIVOLCS, 2026-12). Browsers and Windows fetch the
+# intermediate themselves; Linux runners don't. On that error we load the issuer's
+# published intermediate (its "CA Issuers" URL) and retry. Verification stays fully
+# on: the chain must still end at a root the system already trusts.
+INTERMEDIATES = [
+    "http://secure.globalsign.com/cacert/gsgccr46ovtlsca2025.crt",  # *.phivolcs.dost.gov.ph
+]
+_ctx_cache: list = []
+
+
+def _ctx_with_intermediates() -> ssl.SSLContext:
+    if not _ctx_cache:
+        ctx = ssl.create_default_context()
+        for u in INTERMEDIATES:
+            with urllib.request.urlopen(u, timeout=TIMEOUT) as r:
+                ctx.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(r.read()))
+        _ctx_cache.append(ctx)
+    return _ctx_cache[0]
+
+
 def http_get(url: str) -> str:
+    try:
+        return _http_get(url, None)
+    except SourceError as e:
+        if "CERTIFICATE_VERIFY_FAILED" not in str(e):
+            raise
+        try:
+            ctx = _ctx_with_intermediates()
+        except Exception as e2:
+            raise SourceError(f"{e} (intermediate download failed: {e2})") from e2
+        return _http_get(url, ctx)
+
+
+def _http_get(url: str, ctx) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=TIMEOUT, context=ctx) as r:
             raw = r.read()
             if r.headers.get("Content-Encoding") == "gzip" or raw[:2] == b"\x1f\x8b":
                 raw = gzip.decompress(raw)
