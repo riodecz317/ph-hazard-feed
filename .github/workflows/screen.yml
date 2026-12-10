@@ -4,13 +4,18 @@ name: screen
 # (always logged); the rest log only when something changed. Hourly costs nothing on a
 # public repo, so there is no separate calamity mode: every hour is a full check.
 # Also runs from the "Run workflow" button (on-demand email; never counts against the
-# weekly plan) and when a Report Outage issue is opened, reopened or closed.
+# weekly plan), when a Report Outage issue is opened, reopened or closed, and when a
+# requested Claude outage update pushes rows to data/inbox.csv.
 on:
   schedule:
     - cron: "40 * * * *"
   workflow_dispatch:
   issues:
     types: [opened, reopened, closed]
+  # A requested Claude outage update pushes its rows to data/inbox.csv; GitHub adds and emails them.
+  push:
+    branches: [main]
+    paths: [data/inbox.csv]
 
 permissions:
   contents: write   # commit data/
@@ -46,7 +51,7 @@ jobs:
 
       - name: Fetch, append, plan check, email
         env:
-          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'report' || 'scheduled' }}
+          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || (github.event_name == 'issues' || github.event_name == 'push') && 'report' || 'scheduled' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
@@ -63,7 +68,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'outage report' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'outage report' || github.event_name == 'push' && 'claude outage update' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do
             git pull --rebase --quiet && git push && exit 0
             sleep 5

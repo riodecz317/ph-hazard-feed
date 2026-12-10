@@ -224,8 +224,9 @@ html{scroll-behavior:smooth}
  </div>
  <div class="tcard" id="outage-card">
   <div class="thead"><h2>Report Outage</h2><span class="meta">Power, internet or system</span></div>
-  <div class="pad"><p class="note" style="margin-bottom:12px">Outages have no free automatic source, so they come from reports. Fill in the short form on GitHub: it adds an <b>Active</b> row and emails it. <b>Close the report when the outage ends</b> to add the <b>Cleared</b> row. Only the repo owner and collaborators can report.</p>
-  <div class="erow"><a class="btn" id="rep" target="_blank" rel="noopener">Report Outage</a><a class="btn ghost" id="openout" target="_blank" rel="noopener">Open Outage Reports</a></div></div>
+  <div class="pad"><p class="note" style="margin-bottom:12px">Outages have no free automatic source, so they come from reports or from Claude on request. Fill in the short form on GitHub: it adds an <b>Active</b> row and emails it. <b>Close the report when the outage ends</b> to add the <b>Cleared</b> row. Only the repo owner and collaborators can report.</p>
+  <p class="note" style="margin-bottom:12px">Or let Claude search utility and ISP advisories now with <b>Request Claude Outage Update</b>. It runs only when you ask (it uses Claude usage), and closes the request itself when done, usually in 5 to 15 minutes.</p>
+  <div class="erow"><a class="btn" id="rep" target="_blank" rel="noopener">Report Outage</a><a class="btn" id="reqc" target="_blank" rel="noopener">Request Claude Outage Update</a><a class="btn ghost" id="openout" target="_blank" rel="noopener">Open Outage Reports</a></div></div>
  </div>
 
  <div class="tcard" id="plan-card">
@@ -417,7 +418,7 @@ function renderPlan(){
   (PLAN.refused?`${plural(PLAN.refused,"scheduled run was","scheduled runs were")} refused this week. `:"")+
   `Manual runs never count. Change the limit in config/plan.json.`+(PLAN.src==="log"?" Count taken from the run log.":"");
 }
-$("wf").href=WF_URL;$("rep").href=`https://github.com/${REPO}/issues/new?template=outage.yml`;$("openout").href=`https://github.com/${REPO}/issues?q=is%3Aissue+is%3Aopen+label%3Aoutage`;$("plan-edit").href=`https://github.com/${REPO}/edit/main/config/plan.json`;
+$("wf").href=WF_URL;$("rep").href=`https://github.com/${REPO}/issues/new?template=outage.yml`;$("reqc").href=`https://github.com/${REPO}/issues/new?template=outage-request.yml`;$("openout").href=`https://github.com/${REPO}/issues?q=is%3Aissue+is%3Aopen+label%3Aoutage`;$("plan-edit").href=`https://github.com/${REPO}/edit/main/config/plan.json`;
 
 // ---- Downloads ----
 $("dl").hidden=false;

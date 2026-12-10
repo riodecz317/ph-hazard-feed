@@ -1,0 +1,14 @@
+name: Request Claude Outage Update
+description: Ask Claude to look for new power, internet and system outages now. Uses Claude usage, so only on request.
+title: "Outage update request"
+labels: [outage-request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submitting starts a Claude run that searches NGCP, Meralco and other utility and ISP advisories for outages that are new or ended since the feed's last outage rows. New rows are added to the feed and emailed by GitHub; this request closes itself when the run is done (usually 5 to 15 minutes). Only requests opened by the repo owner start a run.
+  - type: input
+    id: focus
+    attributes:
+      label: Focus (optional)
+      description: "Narrow the search, e.g. 'Iloilo City power', 'PLDT Visayas'. Leave blank for a full outage check."
