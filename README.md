@@ -9,6 +9,7 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 | Storms, earthquakes, volcanoes | Fetched automatically every hour from GDACS, PAGASA, USGS and PHIVOLCS |
 | Power, internet, system outages | Reported with the **Report Outage** form (a GitHub issue): opening it adds an Active row, closing it adds the Cleared row. There is no free automatic source: NGCP blocks automated readers and Meralco's advisories need JavaScript. |
 | Schedule | Hourly at minute 40. The 6:40 AM and 11:40 AM US Eastern runs are the daily sweeps and are always logged. Hourly costs nothing on a public repo, so every hour is a full check (no separate calamity mode). GitHub may start a scheduled run 5 to 30 minutes late. |
+| Claude outage update | **On request only.** The page's **Request Claude Outage Update** opens a short GitHub issue (label `outage-request`); when the owner opens one, a Claude cloud task ([PH Hazard Feed Outage Update](https://claude.ai/code/routines/trig_011mmcoZ5Schj3f5nYj25Zkd)) searches utility and ISP advisories, follows `OUTAGE_REQUEST.md`, appends rows to `data/inbox.csv` and pushes a commit that closes the request. The push makes GitHub add and email the rows. It uses Claude usage only when requested (Sonnet model) and has no schedule. |
 | Email | Only when rows are added; plus **Email Update Now** on demand |
 | Cost | $0 |
 
@@ -26,6 +27,8 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 | `config/plan.json` | `{"weekly_limit": 168}`: how many scheduled runs may run per week (Monday 00:00 UTC to Monday). 168 = every hour all week. |
 | `index.html` | The phone-friendly page: status strip, hazard cards, filters, table, Copy Filtered Rows, run log, Report Outage, plan, Email Update Now. Reads the files above. |
 | `app/` | The earlier claude.ai version of the page and its icons (no longer updated). |
+| `OUTAGE_REQUEST.md` | What the on-request Claude outage task does. Edit it to change the search; the task reads it every run. |
+| `data/outage_requests.json` | Log of Claude outage requests (rows added, sources read). |
 | `SCHEDULED_RUN.md` | Run book of the paused Claude tasks, kept in case they are turned back on. |
 
 ## Setup (once)
