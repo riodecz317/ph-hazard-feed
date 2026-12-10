@@ -5,8 +5,8 @@ Each scheduled run follows this file. The runs come back into the Claude Code se
 | | |
 |---|---|
 | App (iPhone / browser) | https://claude.ai/artifact/Muq4N97fqgGFVkNAZ3dBeB (private to the owner) |
-| App page source | `app/ph-hazard-feed.html` (in this repo; also `hazard-feed/app/` in claude-agents) (republish this file to the same URL after any change) |
-| Row rules | `.claude/agents/ph-hazard-feed.md` (sources, columns, validation, Cleared rules) |
+| App page source | `app/ph-hazard-feed.html` in riodecz317/ph-hazard-feed (republish this file to the same URL after any change) |
+| Row rules | `.claude/agents/ph-hazard-feed.md` in riodecz317/claude-agents (the agent fleet repo; it defines the `ph-hazard-feed` subagent type) |
 | Morning task | `trig_01QNi43oyoXvgcDMeVD9eyeC`, 6:40 AM US Eastern daily |
 | Midday task | `trig_016GYUaE1tnfPg44q9CVxtV8`, 11:41 AM US Eastern daily |
 | Hourly task | `trig_018bFDeAD74n9ma31RCys5AC`, every hour at :48, **enabled only while a calamity is ongoing** (step 5) |
