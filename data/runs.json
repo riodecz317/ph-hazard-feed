@@ -1,5 +1,21 @@
 [
  {
+  "at": "2026-12-10T12:49:13+00:00",
+  "mode": "manual",
+  "newCount": 2,
+  "warnings": [],
+  "emailed": false,
+  "emailNote": "No recipients (set the ALERT_TO secret)",
+  "plan": {
+   "used": null,
+   "limit": 56,
+   "weekStart": "2026-12-07"
+  },
+  "rows_from": 0,
+  "rows_to": 2,
+  "summary": "2 new or changed rows (2 open, 0 cleared)."
+ },
+ {
   "at": "2026-12-10T12:48:01+00:00",
   "mode": "manual",
   "newCount": 0,

@@ -1,1 +1,3 @@
 Event ID,Hazard Type,Name,Bulletin No.,Issued,Point Order,Latitude,Longitude,Forecast Time,Impact Radius km,Magnitude,Depth km,Surge / Tsunami km,Signal / Alert Level,Status,Source,Link,Area,Provider,Expected Restoration,Account,Office Site,System
+VO-KANLAON,Volcano,Kanlaon Volcano,,12/10/2026 20:49,1,10.412,123.132,,,,,,Alert Level 2,Active,PHIVOLCS,https://wovodat.phivolcs.dost.gov.ph/,Kanlaon,,,,,
+VO-MAYON,Volcano,Mayon Volcano,,12/10/2026 20:49,1,13.257,123.685,,,,,,Alert Level 3,Active,PHIVOLCS,https://wovodat.phivolcs.dost.gov.ph/,Mayon,,,,,
