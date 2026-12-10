@@ -1,0 +1,54 @@
+name: screen
+
+# Every 3 hours (minute 17, off the busy top of the hour) + a manual "Run workflow"
+# button, which is the on-demand email. Manual runs never count against the weekly plan.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # commit data/
+  actions: read     # count this week's scheduled runs for the plan limit
+
+concurrency:
+  group: screen
+  cancel-in-progress: false
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # No pip install: scripts/feed.py uses the standard library only.
+
+      - name: Fetch, append, plan check, email
+        env:
+          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
+          PAGES_URL: ${{ vars.PAGES_URL }}
+        run: python scripts/feed.py
+
+      - name: Commit data only when it changed
+        run: |
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data change: nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push && exit 0
+            sleep 5
+          done
+          exit 1
