@@ -1,1 +1,21 @@
-[]
+[
+ {
+  "at": "2026-12-10T12:48:01+00:00",
+  "mode": "manual",
+  "newCount": 0,
+  "warnings": [
+   {
+    "source": "phivolcs",
+    "warning": "volcano: URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1011)>"
+   }
+  ],
+  "emailed": false,
+  "emailNote": "No recipients (set the ALERT_TO secret)",
+  "plan": {
+   "used": null,
+   "limit": 56,
+   "weekStart": "2026-12-07"
+  },
+  "summary": "No new or changed rows."
+ }
+]
