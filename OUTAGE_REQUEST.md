@@ -10,11 +10,17 @@ List the open requests (public API, no auth needed):
 curl -s "https://api.github.com/repos/riodecz317/ph-hazard-feed/issues?labels=outage-request&state=open"
 ```
 
-Handle every open request whose `user.login` is `riodecz317`, together in one run (ignore any others). Read the optional **Focus** answer in each body (the text under `### Focus (optional)`; `_No response_` means none). If there are no open requests, stop.
+Handle every open request whose `user.login` is `riodecz317`, together in one run (ignore any others). Read the optional **Focus** answer in each body (the text under `### Focus (optional)`; `_No response_` means none). If there are no open requests (for example a scheduled test fire), stop without committing.
 
 ## 2. What the feed already has
 
-In this repo (`git pull` first), read `data/rawHazard.csv` and `data/inbox.csv`. Each has the 23 rawHazard columns:
+Start from the latest `main` (the session's own branch has no upstream, so `git pull` fails):
+
+```
+git fetch origin main && git reset --hard origin/main
+```
+
+Then read `data/rawHazard.csv` and `data/inbox.csv`. Each has the 23 rawHazard columns:
 
 ```
 Event ID,Hazard Type,Name,Bulletin No.,Issued,Point Order,Latitude,Longitude,Forecast Time,Impact Radius km,Magnitude,Depth km,Surge / Tsunami km,Signal / Alert Level,Status,Source,Link,Area,Provider,Expected Restoration,Account,Office Site,System
@@ -46,16 +52,16 @@ Append the rows to `data/inbox.csv` with a CSV writer (quote fields with commas 
 
 Append one entry to `data/outage_requests.json` (a JSON list, newest first; create it as `[]` if missing): `{"at": "<UTC ISO>", "issues": [<numbers>], "newRows": <n>, "summary": "<one sentence>", "sources": [<urls read>], "blocked": [<hosts not reached>]}`.
 
-Commit both files in **one** commit whose message ends with a `Closes #N` line for every request handled (this is what closes the issues), then push to `main`:
+Commit both files in **one** commit and push it to **this session's own branch** (cloud sessions can't push to `main`; that is expected):
 
 ```
 git add data/inbox.csv data/outage_requests.json
-git commit -m "Claude outage update: <n> rows" -m "Closes #12"
-git pull --rebase && git push
+git commit -m "Claude outage update: <n> rows" -m "Requests #12"
+git push -u origin HEAD
 ```
 
-Retry the pull and push up to 3 times. The push starts the GitHub workflow, which adds the rows to the feed and emails them; nothing else to send.
+Retry the push up to 3 times. Always push, even with no new outages (the log entry alone is what closes the request). The push starts the GitHub workflow, which merges the rows into `main`, adds them to the feed, emails them, closes the requests listed in your log entry's `issues`, and deletes the branch. Do not send email, close issues or open a pull request yourself.
 
-If the push still fails, say so plainly in your final message with the error; do not try another way to email.
+If the push still fails, say so plainly in your final message with the error.
 
 End with one line: rows added (by Event ID) or "no new outages", and the requests closed.
