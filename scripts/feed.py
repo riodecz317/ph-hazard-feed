@@ -526,13 +526,26 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
         return False, "No recipients (set the ALERT_TO secret)"
     if not (user and pw):
         return False, "No SMTP credentials (set SMTP_USER and SMTP_PASS secrets)"
+    import emailfmt  # scripts/emailfmt.py (same folder)
+    n, local = len(rows), NOW.astimezone(PHT)
+    if what.startswith("active"):
+        title = f"{n} active hazard{'s' if n != 1 else ''}"
+        intro = f"Sent on demand, {local:%b %d, %Y %I:%M %p} PHT: the latest row of every open event."
+    else:
+        opened = sum(r.get("Status") != "Cleared" for r in rows)
+        title = f"{n} new or changed row{'s' if n != 1 else ''}"
+        intro = (f"Found by the check at {local:%b %d, %Y %I:%M %p} PHT: "
+                 f"{opened} open, {n - opened} cleared.")
+    intro = intro.replace(" 0", " ")
+    attach = f"rawHazard_{local:%Y%m%d_%H%M}.xlsx"
+    text, html_body = emailfmt.build(rows, title, intro, pages_url(), attach)
     msg = EmailMessage()
-    msg["Subject"] = f"PH Hazard update — {len(rows)} {what} ({NOW.astimezone(PHT):%Y-%m-%d})"
+    msg["Subject"] = f"PH Hazard update — {n} {what} ({local:%Y-%m-%d})"
     msg["From"], msg["To"] = user, ", ".join(to)
-    msg.set_content(
-        f"{len(rows)} rawHazard rows: {what}. Paste the block below under the last row of the "
-        f"rawHazard sheet (it is tab-separated, so it lands in columns).\n\n{tsv(rows)}\n\n"
-        f"Open the feed: {pages_url()}\n")
+    msg.set_content(text)
+    msg.add_alternative(html_body, subtype="html")
+    msg.add_attachment(emailfmt.xlsx_bytes(rows, COLUMNS), maintype="application",
+                       subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet", filename=attach)
     host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
     user, pw = user.strip(), pw.replace(" ", "").strip()  # app passwords are shown with spaces
     errors = []
