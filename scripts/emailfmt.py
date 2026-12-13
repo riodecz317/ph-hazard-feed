@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import io
+import urllib.parse
 import re
 import zipfile
 from datetime import datetime
@@ -153,6 +154,11 @@ def summary_line(rows: list[dict]) -> str:
     return " · ".join(parts)
 
 
+def event_url(feed_url: str, event_id) -> str:
+    """Deep link that opens one event's detail on the feed page."""
+    return f"{feed_url.split('#')[0]}#/alerts?event={urllib.parse.quote(str(event_id or ''), safe='')}"
+
+
 def build(rows: list[dict], title: str, intro: str, feed_url: str, attachment_name: str) -> tuple[str, str]:
     """Returns (plain_text, html)."""
     rows = _sorted(rows)
@@ -170,6 +176,7 @@ def build(rows: list[dict], title: str, intro: str, feed_url: str, attachment_na
         if r.get("Link"):
             lines.append(f"    Source: {r.get('Source') or 'link'} {r['Link']}")
         lines.append(f"    Event ID: {r.get('Event ID')}")
+        lines.append(f"    In the feed: {event_url(feed_url, r.get('Event ID'))}")
     lines += ["", note, "", f"Open the feed: {feed_url}"]
     text = "\n".join(lines) + "\n"
 
@@ -192,7 +199,7 @@ def build(rows: list[dict], title: str, intro: str, feed_url: str, attachment_na
  <span style="display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:{pill_bg};color:{pill_fg};font-size:12px;font-weight:700">{e(r.get("Status"))}</span>
  <div style="margin:6px 0 8px;font-size:16px;font-weight:700;color:#13202e;line-height:1.3">{e(r.get("Name") or r.get("Event ID"))}</div>
  <table role="presentation" cellspacing="0" cellpadding="0">{det}</table>
- <div style="margin-top:8px">{link} <span style="color:#8a96a3;font-size:12px">&nbsp;·&nbsp;{e(r.get("Event ID"))}</span></div>
+ <div style="margin-top:8px">{link} <span style="color:#8a96a3;font-size:12px">&nbsp;·&nbsp;</span><a href="{e(event_url(feed_url, r.get("Event ID")))}" style="color:#1f5f9f;font-size:13px;text-decoration:underline">View in the feed</a> <span style="color:#8a96a3;font-size:12px">({e(r.get("Event ID"))})</span></div>
 </td></tr></table>''')
     html_doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>

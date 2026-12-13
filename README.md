@@ -25,7 +25,7 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 | `data/inbox.csv` | Outage rows from reports (append-only; each line is added to the feed once). |
 | `data/runs.json` | Run log (last 200): new rows, sources not reached, email result, plan count. |
 | `config/plan.json` | `{"weekly_limit": 168}`: how many scheduled runs may run per week (Monday 00:00 UTC to Monday). 168 = every hour all week. |
-| `index.html` | The phone-friendly page: status strip, hazard cards, filters, table, Copy Filtered Rows, run log, Report Outage, plan, Email Update Now. Reads the files above. |
+| `index.html` | The phone-friendly page, in five tabs (a bottom tab bar on phones, top tabs on desktop): **Home** (warning levels Act Now / Prepare / Monitor, Near My Sites, active events), **Alerts** (filters, latest row per event or all rows, event detail, Copy Filtered Rows, Download CSV), **Map** (events and the Quezon City, Muntinlupa and Iloilo City sites, distances), **Outages** (Report Outage, Request Claude Outage Update), **More** (run log, plan, Email Update Now). Reads the files above; keeps the last copy for offline use. |
 | `app/` | The earlier claude.ai version of the page and its icons (no longer updated). |
 | `OUTAGE_REQUEST.md` | What the on-request Claude outage task does. Edit it to change the search; the task reads it every run. |
 | `data/outage_requests.json` | Log of Claude outage requests (rows added, sources read). |
@@ -55,7 +55,7 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 ## Everyday use
 
 - **Email an update now:** open the page's *Email Update Now* button (or Actions → *screen* → **Run workflow**, mode **email** → **Run workflow**). It emails the latest row of every open event, then does a normal screening. Manual runs never count against the plan and still run when the limit is reached.
-- **Scheduled emails:** only when a run added rows (a new event, a status or signal change, or an event cleared). Subject `PH Hazard update — <n> new/changed (<date>)`; the body is a tab-separated block that pastes into Excel as columns, plus the page link.
+- **Scheduled emails:** only when a run added rows (a new event, a status or signal change, or an event cleared). Subject `PH Hazard update — <n> new/changed (<date>)`; the body has one card per hazard with a **View in the feed** link that opens that event on the page (`#/alerts?event=<Event ID>`), and the rows are attached as an .xlsx file.
 - **Change recipients:** edit the `ALERT_TO` secret.
 - **Change the weekly plan limit:** edit `config/plan.json` (the page's *Change Limit* button opens it). Scheduled runs past the limit stop at the plan check, and only the first refusal of the week is logged, so a full week adds no commits. The count is read from the GitHub API, so there is no counter file to commit.
 - **Copy rows to Excel:** filter, then **Copy Filtered Rows**. You get all 23 columns, ready to paste under the last row of rawHazard.
@@ -88,7 +88,7 @@ GitHub answers with an empty 204 when it works. The token can only start this re
 
 ## When a source breaks
 
-Each source is a separate function in `scripts/feed.py` with a 20-second timeout. A failure is written to the run log (*Sources Not Reached* on the page) and the run still succeeds with the other sources. A source that stays broken is logged when it starts failing, not on every run.
+Each source is a separate function in `scripts/feed.py` with a 20-second timeout. A failure is written to the run log (the More tab's run log, and an amber note on Home) and the run still succeeds with the other sources. A source that stays broken is logged when it starts failing, not on every run.
 
 **PAGASA and PHIVOLCS are HTML scrapes and will break when those sites change.** Their patterns are kept in `PAGASA_SELECTORS` and `PHIVOLCS_SELECTORS` at the top of their functions. To fix one: open the page, find the new text around the storm name / alert level / earthquake table, and update the pattern. Test locally with:
 
@@ -110,3 +110,13 @@ The PAGASA storm parser could not be tested against a live storm when it was wri
 
 - GitHub turns off schedules in public repos after 60 days without activity. The run log writes a heartbeat entry at least once a week, which keeps the schedule alive.
 - The CSV grows only when something changes, typically a few hundred rows a year.
+
+## Warning levels on the page
+
+The page's own guide, not an official warning. Change the rules in `severity()` in `index.html`.
+
+| Level | When |
+|---|---|
+| **Act Now** | Storm Signal No. 3 to 5; volcano Alert Level 3 to 5; earthquake M6+, or M5+ at 70 km depth or less, or M4+ within 100 km of a site; tsunami; GDACS Red; an outage at a site with no restoration time or more than 4 hours away |
+| **Prepare** | Signal No. 2; Alert Level 2; earthquake M5 to 5.9; GDACS Orange; a shorter outage at a site, or an outage elsewhere |
+| **Monitor** | Everything else that is still open |

@@ -15,452 +15,653 @@
 <meta name="apple-mobile-web-app-title" content="PH Hazard Feed">
 <!-- webicon:end -->
 <style>
-/* VOICE work: an operations status board read on a phone between shifts
-   IDEA a duty officer's hazard log: what is open now, then the rows to paste
-   PICTURE the hazard cards row, coloured by hazard type, counting events
-   COLOUR white ground, ink #13202e, PAGASA-style navy #12375f leading, amber for open, green for cleared
-   TYPE Red Hat Display 700 headings + Red Hat Text
-   LAYOUT laptop: status strip, cards row, filter bar, table, run log; phone: same order stacked, table rows as cards */
-:root{color-scheme:light;--bg:#ffffff;--panel:#f6f8fb;--ink:#13202e;--muted:#5b6876;--line:#d9e0e8;--brand:#12375f;--brand2:#1f5f9f;--open:#9a5b00;--openbg:#fff4e0;--ok:#17663a;--okbg:#e6f4ec;--bad:#b42318;--badbg:#fdecea;
---t-storm:#1f5f9f;--t-earthquake:#8a4b14;--t-volcano:#c2410c;--t-power:#a16207;--t-internet:#6d28d9;--t-system:#475569}
+/* VOICE an operations warning board read on a phone between shifts
+   IDEA severity first: how bad, what to do, where; then the rows to paste into Excel
+   LAYOUT phone: sticky header, view, bottom tab bar; desktop: header with top tabs, wider views */
+:root{color-scheme:light;--bg:#fff;--panel:#f6f8fb;--ink:#13202e;--muted:#5b6876;--line:#d9e0e8;--brand:#12375f;--brand2:#1f5f9f;
+--open:#9a5b00;--openbg:#fff4e0;--ok:#17663a;--okbg:#e6f4ec;
+--act:#b42318;--act-soft:#fee4e2;--act-ink:#912018;--prep:#b54708;--prep-soft:#fef0c7;--prep-ink:#93370d;--mon:#ffd84d;--mon-soft:#fef7c3;--mon-ink:#854a0e;
+--t-storm:#1f5f9f;--t-earthquake:#8a4b14;--t-volcano:#c2410c;--t-power:#a16207;--t-internet:#6d28d9;--t-system:#475569;
+--tabh:58px}
 *{box-sizing:border-box;min-width:0}
-html,body{background:var(--bg)}
-body{color:var(--ink);font:15px/1.5 "Red Hat Text",system-ui,sans-serif;margin:0;overflow-x:clip}
-h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
-h1{font-size:clamp(28px,5vw,40px)}
-h2{font-size:20px}
-.band{padding-block:20px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
-.head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between}
-.head p{margin:4px 0 0;color:var(--muted)}
-.logo{display:flex;gap:12px;align-items:center}
-.logo svg{width:44px;height:44px;flex:none}
-.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin-top:16px}
-.st{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--panel)}
-.st b{display:block;font-size:12px;color:var(--muted);font-weight:600}
-.st span{font-weight:700}
-.st.on{background:var(--openbg);border-color:#f0c98a}
-.st.on span{color:var(--open)}
-.st.warn{background:var(--badbg);border-color:#f3b5ad}
-.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:16px}
-@media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.card{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;gap:4px;border-top:5px solid var(--c)}
-.card:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
-.card[aria-pressed=true]{background:color-mix(in srgb,var(--c) 10%,#fff);box-shadow:inset 0 0 0 2px var(--c)}
-.card .l{font-size:13px;font-weight:600;color:var(--muted)}
-.card .n{font:700 30px/1 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
-.card .s{font-size:13px;color:var(--muted)}
-.card .s.open{color:var(--open);font-weight:600}
-.fb{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:16px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;background:var(--panel)}
-@media(max-width:1280px){.fb{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:900px){.fb{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.fb{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}}
-.ff{position:relative;display:flex;flex-direction:column;gap:4px}
-.ff.w2{grid-column:span 2}
-.ff>label,.ff>.cap{font-size:12px;font-weight:600;line-height:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ctl{height:40px;width:100%;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 13px/38px "Red Hat Text",sans-serif;color:var(--ink);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;position:relative}
-.ctl:hover,.ctl[aria-expanded=true]{border-color:var(--brand2)}
-.ctl.dd::after{content:"";position:absolute;right:12px;top:15px;width:6px;height:6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
-input.ctl{cursor:text;font-size:16px;font-weight:400}
-.panel{position:absolute;top:66px;left:0;min-width:100%;width:max-content;max-width:min(360px,90vw);max-height:320px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(19,32,46,.16);z-index:50;padding:6px}
-.panel label{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:6px;font-size:14px;cursor:pointer}
-.panel label:hover{background:var(--panel)}
-.panel .cnt{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:12px}
-.fb-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer}
-.chip:hover{border-color:var(--brand2)}
-.btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:#fff;font:600 13px "Red Hat Text",sans-serif;cursor:pointer;white-space:nowrap}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip;padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px) + 16px)}
+@media(min-width:901px){body{padding-bottom:24px}}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.01em}
+h2{font-size:19px}
+a{color:var(--brand2)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* header */
+.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:56px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex:none}
+.brand svg{width:34px;height:34px}
+.brand b{font-size:18px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.asof{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--panel);white-space:nowrap;text-decoration:none;max-width:52vw;overflow:hidden;text-overflow:ellipsis}
+.asof i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.asof.stale{background:var(--openbg);border-color:#f0c98a;color:var(--open)}
+.asof.stale i{background:var(--open)}
+.tabs-top{display:none}
+@media(min-width:901px){
+ .tabs-top{display:flex;gap:4px;margin-left:18px}
+ .tabs-top a{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px}
+ .tabs-top a:hover{background:var(--panel)}
+ .tabs-top a[aria-current=page]{background:var(--brand);color:#fff}
+ .tabs-top svg.i{width:18px;height:18px}
+}
+/* bottom tab bar (phone) */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);box-shadow:0 -4px 16px rgba(16,40,70,.06)}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:var(--tabh);color:var(--muted);text-decoration:none;font-size:11.5px;font-weight:600;position:relative}
+.tabbar a[aria-current=page]{color:var(--brand)}
+.tabbar a[aria-current=page]::before{content:"";position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--brand)}
+.tabbar .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--act);color:#fff;font-size:11px;line-height:18px;text-align:center}
+@media(min-width:901px){.tabbar{display:none}}
+
+main section{display:none;padding-top:16px}
+main section.on{display:block}
+.vh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+.vh h2{font-size:22px}
+.vh .act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.meta{color:var(--muted);font-size:13px}
+
+/* buttons, chips, pills */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:#fff;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn.ghost{background:#fff;color:var(--brand)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
 .btn:disabled{opacity:.55;cursor:default}
-.clear{margin-left:auto}
-.tcard{border:1px solid var(--line);border-radius:14px;margin-top:16px;overflow:hidden}
-.thead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
-.thead .meta{color:var(--muted);font-size:13px;margin-right:auto}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:9px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:normal;word-break:normal}
-th{background:var(--panel);font-weight:600;color:var(--muted);vertical-align:bottom;position:sticky;top:0;cursor:pointer;white-space:normal}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-td.nw{white-space:nowrap}
-td.txt{min-width:130px}
-td .sub{display:block;color:var(--muted);font-size:12px}
-.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
 .pill.open{background:var(--openbg);color:var(--open)}
 .pill.ok{background:var(--okbg);color:var(--ok)}
-.tp{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
-.tp i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
-.more{padding:10px 14px}
-.empty{padding:28px 14px;color:var(--muted);text-align:center}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;z-index:99}
-.foot{color:var(--muted);font-size:13px}
-a{color:var(--brand2)}
-td .v{min-width:0}
-td.ev{min-width:220px}
-td.ev .sub{white-space:normal}
-@media(max-width:600px){
- table{font-size:14px}
- .stack thead{display:none}
- .stack tr{display:block;padding:14px 16px;border-bottom:1px solid var(--line)}
- .stack td{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:12px;align-items:baseline;border:0;padding:5px 0;text-align:left;white-space:normal;min-width:0}
- .stack td::before{content:attr(data-l);color:var(--muted);font-weight:600;font-size:13px}
- .stack td>.v{text-align:right;justify-self:end;max-width:100%}
- .stack td.num>.v{font-variant-numeric:tabular-nums}
- .stack td.ev{display:block;padding:0 0 10px;margin-bottom:6px;border-bottom:1px dashed var(--line);min-width:0}
- .stack td.ev::before{display:none}
- .stack td.ev>.v{text-align:left;justify-self:start}
- .stack td.ev .tp{font-weight:700;font-size:15px}
- .stack td.ev .sub{font-size:13px;margin-top:2px}
- .stack td.empty{display:block;text-align:center}
- .stack td.empty::before{display:none}
-}
-.eform{padding:14px;display:grid;gap:10px;max-width:720px}
-.eform>label{font-size:12px;font-weight:600;color:var(--muted)}
-.eform input[type=text]{height:44px;font-size:16px;font-weight:400;cursor:text}
-.eform .hint{margin:0;color:var(--muted);font-size:13px}
-.eform .chk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;color:var(--ink)}
-.eform .chk input{width:20px;height:20px;flex:none}
-.erow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.erow .btn{height:40px;padding:0 18px}
-.emsg{font-size:13px}
-.emsg.bad{color:var(--bad)}
-.emsg.ok{color:var(--ok)}
-.send{border-top:1px solid var(--line);padding:14px;display:grid;gap:10px}
-.send.hot{background:var(--openbg)}
-.send h3{margin:0;font:700 17px/1.2 "Red Hat Display",sans-serif}
-.opts{border:0;margin:0;padding:0;display:grid;gap:6px}
-.opts label{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;font-weight:600;cursor:pointer}
-.opts label input{width:18px;height:18px;grid-row:span 2}
-.opts label .cnt{grid-column:2;color:var(--muted);font-weight:400;font-size:13px;font-variant-numeric:tabular-nums}
-.send .hint{margin:0;color:var(--muted);font-size:13px}
-.opts label.off{opacity:.55;cursor:default}
-.simgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:0}
-@media(max-width:900px){.simgrid{grid-template-columns:minmax(0,1fr)}}
-.sim-in{border-right:1px solid var(--line);max-width:none}
-@media(max-width:900px){.sim-in{border-right:0;border-bottom:1px solid var(--line)}}
-.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
-.fgrid .f{display:flex;flex-direction:column;gap:4px}
-.fgrid .f.w2{grid-column:span 2}
-.fgrid .f>label{font-size:12px;font-weight:600;color:var(--muted);line-height:16px}
-.fgrid input[type=number],.fgrid select{height:40px;width:100%;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:16px "Red Hat Text",sans-serif;color:var(--ink)}
-.fgrid input[type=range]{width:100%;accent-color:var(--brand2);height:28px}
-.fgrid .rv{font-weight:700;font-size:13px;color:var(--ink)}
-.sim-out{padding:14px;display:grid;gap:12px;align-content:start}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:8px}
-@media(max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles>.tile:first-child:nth-last-child(odd){grid-column:1/-1}}
-.tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.tile b{display:block;font-size:12px;color:var(--muted);font-weight:600;line-height:16px}
-.tile span{display:block;font:700 22px/1.2 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
-.tile small{display:block;color:var(--muted);font-size:12px}
-.tile.warn{background:var(--openbg);border-color:#f0c98a}
-.tile.bad{background:var(--badbg);border-color:#f3b5ad}
-.fig{position:relative;height:220px}
-.fig svg{position:absolute;inset:0;width:100%;height:100%}
-.fig text{font:12px "Red Hat Text",sans-serif;fill:var(--muted);paint-order:stroke;stroke:#fff;stroke-width:4px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
-.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
-.wk{display:grid;gap:6px}
-.wkr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:13px}
-.wkr .bar{height:14px;background:var(--panel);border-radius:7px;position:relative;overflow:hidden}
-.wkr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--brand2)}
-.wkr .bar i.over{background:var(--bad)}
-.wkr .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.note{margin:0;color:var(--muted);font-size:13px}
-.elist{display:flex;flex-wrap:wrap;gap:6px}
-.elist span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:var(--panel);overflow-wrap:anywhere}
-html{scroll-behavior:smooth}
-.tcard,.cards{scroll-margin-top:64px}
-.secnav{position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin-top:12px;scrollbar-width:none}
-.secnav::-webkit-scrollbar{display:none}
-.secnav a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font:600 14px "Red Hat Text",sans-serif;text-decoration:none;white-space:nowrap}
-@media(max-width:600px){.secnav{gap:4px}.secnav a{padding:0 10px;font-size:13px}}
-.secnav a:hover,.secnav a:focus-visible{border-color:var(--brand);color:var(--brand)}
-.totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:45;width:44px;height:44px;border-radius:50%;border:1px solid var(--brand);background:#fff;color:var(--brand);font:700 13px "Red Hat Text",sans-serif;box-shadow:0 4px 14px rgba(16,40,70,.18);cursor:pointer}
-.st .foot a{display:inline-block;padding:10px 0 2px}
-.sim-in{align-content:start}
-@media(min-width:901px){.simgrid{align-items:start}}
-.sim-empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;justify-items:start}
-.sim-empty b{font:700 15px "Red Hat Display",sans-serif}
-.sim-empty p{margin:0;color:var(--muted);font-size:13px}
-.tile small{text-wrap:balance}
-.f .fh{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.send .opts{max-width:720px}
-@media(pointer:coarse){.btn{min-height:44px}.erow .btn{height:44px}}
-@media print{.fb,.thead .btn,#email-card,.secnav,.totop{display:none}}
+.pill.old{background:#eef1f5;color:var(--muted)}
+.sv{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+.sv.act{background:var(--act);color:#fff}.sv.prep{background:var(--prep);color:#fff}.sv.mon{background:var(--mon);color:var(--ink)}.sv.clr{background:var(--okbg);color:var(--ok)}
+.sv svg.i{width:13px;height:13px;stroke-width:2.6}
+.chiprow{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chiprow::-webkit-scrollbar{display:none}
+.tchip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:#fff;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.tchip b{font-variant-numeric:tabular-nums}
+.tchip.zero{color:#8a96a3}
+.tchip[aria-pressed=true]{border-color:var(--brand);background:#eaf1f8;color:var(--brand)}
+.tchip .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+
+/* severity banners */
+.tiers{display:grid;gap:10px}
+.tier{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:12px 16px;border:0;border-radius:14px;text-align:left;cursor:pointer;text-decoration:none}
+.tier .big{width:44px;height:44px;flex:none}
+.tier .tx{flex:1}
+.tier .tl{display:block;font-size:18px;font-weight:800;letter-spacing:.01em;text-transform:uppercase}
+.tier .td{display:block;font-size:13.5px;line-height:1.35;margin-top:2px}
+.tier .n{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;min-width:1.4em;text-align:right}
+.tier .chev{width:20px;height:20px}
+.tier.act{background:var(--act);color:#fff}.tier.prep{background:var(--prep);color:#fff}.tier.mon{background:var(--mon);color:var(--ink)}
+.tier.none{min-height:46px;padding:8px 16px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
+.tier.none .tl{font-size:14px;text-transform:none;letter-spacing:0}
+.tier.none .td,.tier.none .big{display:none}
+.tier.none .n{font-size:16px}
+.calm{border:1px solid #b9dfc8;background:var(--okbg);border-radius:14px;padding:16px;display:flex;gap:12px;align-items:center}
+.calm b{display:block;color:var(--ok);font-size:17px}
+.calm span{color:var(--ink);font-size:13.5px}
+
+/* event cards */
+.card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px 16px;margin-top:14px}
+.card>h3{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.card>h3 .meta{font-weight:500;margin-left:auto}
+.evs{display:grid;gap:10px}
+.ev{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-left:6px solid var(--sevc,#c8d1db);border-radius:12px;padding:12px 14px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.ev:hover{border-color:#b9c6d4;border-left-color:var(--sevc,#c8d1db)}
+.ev.act{--sevc:var(--act)}.ev.prep{--sevc:var(--prep)}.ev.mon{--sevc:#e6b800}.ev.clr{--sevc:var(--ok)}
+.ev .tic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 12%,#fff);color:var(--c);flex:none}
+.ev .bd{flex:1;display:grid;gap:2px}
+.ev .t{font-weight:700;font-size:15.5px;line-height:1.3}
+.ev .m{color:var(--muted);font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ev .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.tag{font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:#eef1f5;color:#3d4a58;white-space:nowrap}
+.tag.near{background:#eaf1f8;color:var(--brand)}
+.tag.up{background:var(--act-soft);color:var(--act-ink)}.tag.down{background:var(--okbg);color:var(--ok)}
+.more-link{display:inline-block;margin-top:10px;font-weight:700;text-decoration:none}
+.sites-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.site{border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-decoration:none;color:var(--ink);background:var(--panel)}
+.site b{display:block;font-size:13px;color:var(--muted);font-weight:600}
+.site span{font-size:20px;font-weight:800}
+.site.hot{background:var(--act-soft);border-color:#f5b5ae}.site.hot span{color:var(--act-ink)}
+.site.warm{background:var(--prep-soft);border-color:#f3cf8a}.site.warm span{color:var(--prep-ink)}
+details.fold summary{cursor:pointer;font-weight:700;list-style:none;display:flex;align-items:center;gap:8px;min-height:40px}
+details.fold summary::-webkit-details-marker{display:none}
+details.fold summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:auto;margin-right:4px;transition:transform .15s}
+details.fold[open] summary::after{transform:rotate(-135deg)}
+.banner{border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:12px;border:1px solid}
+.banner.warn{background:var(--openbg);border-color:#f0c98a;color:#6b4000}
+.banner.info{background:#eaf1f8;border-color:#bcd0e6;color:var(--brand)}
+
+/* filters */
+.fbar{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 14px}
+.fhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fhead .q{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;font-size:15px;background:#fff}
+.ftoggle{display:none}
+.fgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:1100px){.fgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.ftoggle{display:inline-flex}.fgrid{display:none;grid-template-columns:repeat(2,minmax(0,1fr))}.fbar.open .fgrid{display:grid}}
+.ff{position:relative}
+.ff .cap{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 30px 0 12px;text-align:left;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.dd::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
+.dd[aria-expanded=true]{border-color:var(--brand)}
+.panel{position:absolute;left:0;top:calc(100% + 4px);z-index:70;min-width:100%;width:max-content;max-width:min(340px,86vw);max-height:300px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(16,40,70,.16);padding:6px}
+.ff:nth-child(2n) .panel{left:auto;right:0}
+@media(min-width:901px){.ff:nth-child(2n) .panel{left:0;right:auto}}
+.panel label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer;font-size:14px}
+.panel label:hover{background:var(--panel)}
+.panel input{width:18px;height:18px;accent-color:var(--brand)}
+.panel .cnt{margin-left:auto;padding-left:12px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
+.ffoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;min-height:32px}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border:1px solid #bcd0e6;border-radius:999px;background:#eaf1f8;color:var(--brand);font-size:12.5px;font-weight:700;cursor:pointer}
+.ffoot .clear{margin-left:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{min-height:40px;padding:0 12px;border:0;background:none;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+
+/* table */
+.tcard{border:1px solid var(--line);border-radius:14px;margin-top:14px;overflow:hidden;background:#fff}
+.thead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.thead h3{font-size:16px}
+.thead .act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:12.5px;color:var(--muted);font-weight:700;padding:8px 10px;vertical-align:bottom;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #edf0f4;vertical-align:top}
+td.nw{white-space:nowrap}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.txt{min-width:120px;overflow-wrap:normal;word-break:normal}
+td .sub{display:block;color:var(--muted);font-size:12.5px}
+tr.clk{cursor:pointer}tr.clk:hover td{background:#fafbfd}
+tr.old td{color:#7b8794}
+td.empty{text-align:center;color:var(--muted);padding:22px}
+.list-phone{display:none;padding:12px}
+@media(max-width:900px){.tbl-desk{display:none}.list-phone{display:grid;gap:10px}}
+.showmore{padding:12px;text-align:center}
+
+/* detail */
+.detail{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.dhead{padding:14px 16px;display:grid;gap:4px}
+.dhead.act{background:var(--act);color:#fff}.dhead.prep{background:var(--prep);color:#fff}.dhead.mon{background:var(--mon);color:var(--ink)}.dhead.clr{background:var(--okbg);color:var(--ok)}
+.dhead .k{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:6px}
+.dhead h3{font-size:20px}
+.dhead p{margin:0;font-size:13.5px}
+.dbody{padding:12px 16px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.back{display:inline-flex;align-items:center;gap:6px;font-weight:700;text-decoration:none;margin-bottom:10px;min-height:40px}
+
+/* map */
+.mapwrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media(max-width:900px){.mapwrap{grid-template-columns:1fr}}
+.map{border:1px solid var(--line);border-radius:14px;background:#eef4fa;overflow:hidden}
+.map svg{display:block;width:100%;height:auto;max-height:78vh}
+.map .land{fill:#fff;stroke:#9fb3c8;stroke-width:1}
+.map .pt{cursor:pointer}
+.map .pt:focus-visible{outline:none}.map .pt:focus-visible circle{stroke:var(--brand);stroke-width:3}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px;border-top:1px solid var(--line);background:#fff;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.legend i.sq{border-radius:2px;background:var(--brand)}
+.neartbl td{vertical-align:middle}
+
+/* more/outage */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.actions{display:grid;gap:10px;margin-top:4px}
+.note{color:var(--muted);font-size:13.5px;margin:0 0 10px}
+.wkr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:13px;margin:6px 0 10px}
+.wkr .bar{height:14px;background:var(--panel);border-radius:7px;position:relative;overflow:hidden;border:1px solid var(--line)}
+.wkr .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--brand2);border-radius:7px}
+.wkr .bar i.over{background:var(--act)}
+.wkr .num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.foot{color:var(--muted);font-size:12.5px;margin:18px 0 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px) + 14px);z-index:80;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+@media(min-width:901px){.toast{bottom:24px}}
+@media print{.tabbar,.tabs-top,.fbar,.act,.btn{display:none!important}main section{display:block!important}}
 </style>
-<style>.pad{padding:12px 16px 16px}.pad .wkr{padding:4px 0 10px}a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}</style>
 </head><body>
-<div class="band"><div class="wrap">
- <div class="head">
-  <div class="logo">
-   <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5f9f"/><stop offset="1" stop-color="#12375f"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg1)"/><path d="M32 12 L54 50 H10 Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M32 26 V38" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="44.5" r="3" fill="#fff"/><circle cx="50" cy="14" r="7" fill="#f0a93b" stroke="#fff" stroke-width="2.5"/></svg>
-   <div><h1>PH Hazard Feed</h1><p id="sub">New rawHazard rows for the Clinical Heatmap BCP card</p></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-storm" viewBox="0 0 24 24"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M5 9c1-4 5-6 9-5M19 15c-1 4-5 6-9 5M9 4C5 5 3 9 4 13M15 20c4-1 6-5 5-9"/></symbol>
+ <symbol id="i-earthquake" viewBox="0 0 24 24"><path d="M2 12h3l2-5 3 10 3-14 3 12 2-3h4"/></symbol>
+ <symbol id="i-volcano" viewBox="0 0 24 24"><path d="M3 20l6-9h6l6 9z"/><path d="M10 11l1-3M14 11l-1-3M12 6V3M8 5l-1-2M16 5l1-2"/></symbol>
+ <symbol id="i-power" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+ <symbol id="i-internet" viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M12 19h0"/><path d="M3 3l18 18"/></symbol>
+ <symbol id="i-system" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h0M7 16.5h0"/></symbol>
+ <symbol id="i-act" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h0"/></symbol>
+ <symbol id="i-prep" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h0"/></symbol>
+ <symbol id="i-mon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h0"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="i-alerts" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+ <symbol id="i-outage" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+ <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+</svg>
+
+<header class="top"><div class="wrap">
+ <a class="brand" href="#/home" aria-label="PH Hazard Feed home">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5f9f"/><stop offset="1" stop-color="#12375f"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg1)"/><path d="M32 12 L54 50 H10 Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M32 26 V38" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="44.5" r="3" fill="#fff"/><circle cx="50" cy="14" r="7" fill="#f0a93b" stroke="#fff" stroke-width="2.5"/></svg>
+  <b>PH Hazard Feed</b>
+ </a>
+ <nav class="tabs-top" aria-label="Views" id="tabs-top"></nav>
+ <a class="asof" id="asof" href="#/more"><i></i><span>Loading…</span></a>
+</div></header>
+
+<main class="wrap">
+ <section data-view="home" aria-labelledby="h-home">
+  <h2 class="sr" id="h-home">Home</h2>
+  <div class="tiers" id="tiers"></div>
+  <div id="home-banners"></div>
+  <div class="card"><h3>Near My Sites <span class="meta"><a href="#/map">Open Map</a></span></h3><div class="sites-sum" id="sites-sum"></div></div>
+  <div class="card"><h3>Active Events <span class="meta" id="act-meta"></span></h3><div class="evs" id="home-evs"></div><a class="more-link" href="#/alerts" id="home-all">See All Alerts ›</a></div>
+  <div class="card"><h3>By Hazard Type</h3><div class="chiprow" id="type-chips"></div></div>
+  <div class="card"><details class="fold" id="cleared-fold"><summary>Recently Cleared <span class="meta" id="clr-meta"></span></summary><div class="evs" id="clr-evs" style="margin-top:8px"></div></details></div>
+ </section>
+
+ <section data-view="alerts" aria-labelledby="h-alerts">
+  <div id="detail"></div>
+  <div class="vh"><h2 id="h-alerts">Alerts</h2><span class="meta" id="rmeta"></span>
+   <div class="act"><div class="seg" role="group" aria-label="Show"><button type="button" id="m-events" aria-pressed="true">Latest per Event</button><button type="button" id="m-rows" aria-pressed="false">All Rows</button></div></div></div>
+  <div class="fbar" id="fbar">
+   <div class="fhead"><input class="q" id="q" type="search" placeholder="Search name, area, provider, signal" autocomplete="off" aria-label="Search"><button class="btn ghost sm ftoggle" id="ftoggle" type="button" aria-expanded="false">Filters</button></div>
+   <div class="fgrid" id="fgrid">
+    <div class="ff" data-f="sev"></div><div class="ff" data-f="type"></div><div class="ff" data-f="status"></div><div class="ff" data-f="event"></div><div class="ff" data-f="run"></div>
+   </div>
+   <div class="ffoot"><span id="chips" style="display:contents"></span><button class="btn ghost sm clear" id="clr" type="button" disabled>Clear Filters</button></div>
   </div>
-  <div class="erow"><button class="btn ghost" id="dl" hidden>Download CSV</button></div>
- </div>
- <nav class="secnav" id="secnav" aria-label="Sections"><a href="#cards">Overview</a><a href="#rows-card">Rows</a><a href="#log-card">Run Log</a><a href="#outage-card">Outages</a><a href="#plan-card">Plan</a><a href="#email-card">Email</a></nav>
- <div class="strip" id="strip"><div class="st"><b>Status</b><span>Loading data…</span></div></div>
+  <div class="tcard">
+   <div class="thead"><h3 id="list-title">Events</h3><div class="act"><button class="btn sm" id="cp1" type="button">Copy Filtered Rows</button><button class="btn ghost sm" id="dl" type="button">Download CSV</button></div></div>
+   <div class="tbl-desk scroll"><table id="t1"><thead></thead><tbody></tbody></table></div>
+   <div class="list-phone" id="l1"></div>
+   <div class="showmore" id="more" hidden><button class="btn ghost sm" id="moreb" type="button">Show More</button></div>
+  </div>
+ </section>
 
- <div class="cards" id="cards" aria-label="Events by hazard type"></div>
+ <section data-view="map" aria-labelledby="h-map">
+  <div class="vh"><h2 id="h-map">Map</h2><span class="meta" id="map-meta"></span></div>
+  <div class="mapwrap">
+   <div class="map"><div id="mapsvg"></div><div class="legend"><span><i style="background:var(--act)"></i>Act Now</span><span><i style="background:var(--prep)"></i>Prepare</span><span><i style="background:var(--mon);border:1px solid #c9a400"></i>Monitor</span><span><i class="sq"></i>Our Site</span><span>Dashed Ring = Impact Radius</span></div></div>
+   <div>
+    <div class="chiprow" id="site-chips" role="group" aria-label="Site"></div>
+    <div class="tcard" style="margin-top:8px"><div class="thead"><h3 id="near-title">Near My Sites</h3><div class="act"><button class="btn ghost sm" id="cp-near" type="button">Copy</button></div></div>
+     <div class="scroll"><table class="neartbl" id="t-near"><thead></thead><tbody></tbody></table></div></div>
+    <p class="foot" id="near-note"></p>
+   </div>
+  </div>
+ </section>
 
- <div class="fb" id="fb">
-  <div class="ff" data-f="type"></div>
-  <div class="ff" data-f="status"></div>
-  <div class="ff" data-f="event"></div>
-  <div class="ff" data-f="run"></div>
-  <div class="ff w2"><label for="q">Search</label><input class="ctl" id="q" type="search" placeholder="Name, area, provider, signal" autocomplete="off"></div>
-  <div class="fb-foot"><span id="chips" style="display:contents"></span><button class="btn ghost clear" id="clr" disabled>Clear Filters</button></div>
- </div>
+ <section data-view="outages" aria-labelledby="h-out">
+  <div class="vh"><h2 id="h-out">Outages</h2><span class="meta" id="out-meta"></span></div>
+  <div class="grid2">
+   <div><div class="evs" id="out-evs"></div></div>
+   <div class="card" style="margin-top:0">
+    <h3>Report or Find Outages</h3>
+    <div class="actions">
+     <a class="btn" id="rep" target="_blank" rel="noopener">Report Outage</a>
+     <button class="btn ghost" id="reqc" type="button">Request Claude Outage Update</button>
+     <a href="#" id="openout" target="_blank" rel="noopener" style="font-weight:700;text-align:center;padding:6px">Open Outage Reports ›</a>
+    </div>
+    <p class="banner info" id="standalone-note" hidden>From the Home Screen app, GitHub opens outside the app. If the form doesn't appear, long-press the button and choose Open in Safari. Swipe back to this app when you're done; it refreshes on return.</p>
+    <details class="fold" style="margin-top:10px"><summary>How This Works</summary>
+     <p class="note">Outages have no free automatic source. <b>Report Outage</b> opens a short GitHub form: submitting it adds an Active row and emails it; close the report when the outage ends to add the Cleared row. <b>Request Claude Outage Update</b> starts a Claude run that searches utility and ISP advisories (it uses Claude usage, so only on request); the request closes when the rows are in, usually in 5 to 15 minutes.</p>
+    </details>
+   </div>
+  </div>
+ </section>
 
- <div class="tcard" id="rows-card">
-  <div class="thead"><h2>Hazard Rows</h2><span class="meta" id="rmeta"></span><button class="btn" id="cp1">Copy Filtered Rows</button></div>
-  <div class="scroll"><table class="stack" id="t1"><thead></thead><tbody></tbody></table></div>
-  <div class="more" id="more" hidden><button class="btn ghost" id="moreb">Show More</button></div>
- </div>
+ <section data-view="more" aria-labelledby="h-more">
+  <div class="vh"><h2 id="h-more">More</h2></div>
+  <div class="grid2">
+   <div class="card" style="margin-top:0"><h3>Email Update Now</h3>
+    <p class="note">Emails the active hazards to the addresses in the repo's <b>ALERT_TO</b> secret, with the rows attached as an Excel file. On GitHub tap <b>Run workflow</b>, leave mode on <b>email</b>, then <b>Run workflow</b> again; it arrives in about two minutes.</p>
+    <a class="btn" id="wf" target="_blank" rel="noopener">Open Run Workflow on GitHub</a></div>
+   <div class="card" style="margin-top:0"><h3>Weekly Plan Limit <span class="meta"><a id="plan-edit" target="_blank" rel="noopener">Change Limit</a></span></h3>
+    <div class="wkr"><span>Automatic Runs</span><span class="bar"><i id="plan-bar" style="width:0%"></i></span><span class="num" id="plan-n">–</span></div>
+    <p class="note" id="plan-note">Loading…</p></div>
+  </div>
+  <div class="tcard" id="log-card"><div class="thead"><h3>Run Log</h3><span class="meta" id="lmeta"></span><div class="act"><button class="btn ghost sm" id="cp2" type="button">Copy</button></div></div>
+   <div class="scroll"><table id="t2"><thead></thead><tbody></tbody></table></div></div>
+  <div class="card"><h3>Install on Your iPhone</h3><p class="note" style="margin:0">In Safari tap Share, then <b>Add to Home Screen</b>. The feed opens like an app with its own icon.</p></div>
+  <p class="foot">Copy and Download give all 23 rawHazard columns in the worksheet's own order and date format, ready to paste under the last row in Excel. Issued times are Philippine time (PHT, UTC+8); run times are US Eastern. Sources: USGS, GDACS, PAGASA and PHIVOLCS public pages; outages from reports and on-request Claude updates. Warning levels are this feed's own guide, not an official warning.</p>
+ </section>
+</main>
 
- <div class="tcard" id="log-card">
-  <div class="thead"><h2>Run Log</h2><span class="meta" id="lmeta"></span><button class="btn ghost" id="cp2">Copy</button></div>
-  <div class="scroll"><table class="stack" id="t2"><thead></thead><tbody></tbody></table></div>
- </div>
- <div class="tcard" id="outage-card">
-  <div class="thead"><h2>Report Outage</h2><span class="meta">Power, internet or system</span></div>
-  <div class="pad"><p class="note" style="margin-bottom:12px">Outages have no free automatic source, so they come from reports or from Claude on request. Fill in the short form on GitHub: it adds an <b>Active</b> row and emails it. <b>Close the report when the outage ends</b> to add the <b>Cleared</b> row. Only the repo owner and collaborators can report.</p>
-  <p class="note" style="margin-bottom:12px">Or let Claude search utility and ISP advisories now with <b>Request Claude Outage Update</b>. It runs only when you ask (it uses Claude usage), and the request closes when the rows are in, usually in 5 to 15 minutes.</p>
-  <div class="erow"><a class="btn" id="rep" target="_blank" rel="noopener">Report Outage</a><a class="btn" id="reqc" target="_blank" rel="noopener">Request Claude Outage Update</a><a class="btn ghost" id="openout" target="_blank" rel="noopener">Open Outage Reports</a></div></div>
- </div>
+<nav class="tabbar" aria-label="Views" id="tabbar"></nav>
 
- <div class="tcard" id="plan-card">
-  <div class="thead"><h2>Weekly Plan Limit</h2><span class="meta">Scheduled runs this week</span><a class="btn ghost" id="plan-edit" target="_blank" rel="noopener">Change Limit</a></div>
-  <div class="pad"><div class="wkr"><span>Scheduled Runs</span><span class="bar"><i id="plan-bar" style="width:0%"></i></span><span class="num" id="plan-n">–</span></div>
-  <p class="note" id="plan-note">Loading…</p></div>
- </div>
-
- <div class="tcard" id="email-card">
-  <div class="thead"><h2>Email Update Now</h2><span class="meta">On demand · never counts against the plan</span></div>
-  <div class="pad"><p class="note" style="margin-bottom:12px">Emails the active hazards (latest row of each open event) to the addresses in the repo's <b>ALERT_TO</b> secret, then runs a normal check. On GitHub, tap <b>Run workflow</b>, leave mode on <b>email</b>, then tap <b>Run workflow</b> again; the email arrives within about two minutes.</p>
-  <a class="btn" id="wf" target="_blank" rel="noopener">Open Run Workflow on GitHub</a></div>
- </div>
-
- <p class="foot">Copy gives all 23 rawHazard columns, tab-separated and in the worksheet's own date format, ready to paste under the last row in Excel. Issued times are Philippine time (UTC+8); run times are US Eastern. Sources: USGS, GDACS, PAGASA and PHIVOLCS public pages; outages come from Report Outage.</p>
-</div></div>
-<button class="totop" id="totop" type="button" aria-label="Back to top" hidden>Top</button>
 <script>
 {
 const COLS=[["id","Event ID"],["type","Hazard Type"],["name","Name"],["bn","Bulletin No."],["issued","Issued"],["pt","Point Order"],["lat","Latitude"],["lon","Longitude"],["ft","Forecast Time"],["rad","Impact Radius km"],["mag","Magnitude"],["dep","Depth km"],["surge","Surge / Tsunami km"],["sig","Signal / Alert Level"],["status","Status"],["src","Source"],["link","Link"],["area","Area"],["prov","Provider"],["rest","Expected Restoration"],["acct","Account"],["site","Office Site"],["sys","System"]];
-const TYPES=[["Storm","--t-storm"],["Earthquake","--t-earthquake"],["Volcano","--t-volcano"],["Power outage","--t-power"],["Internet outage","--t-internet"],["System outage","--t-system"]];
+const TYPES=[["Storm","storm"],["Earthquake","earthquake"],["Volcano","volcano"],["Power outage","power"],["Internet outage","internet"],["System outage","system"]];
+const SITES=[{name:"Quezon City",lat:14.676,lon:121.044},{name:"Muntinlupa",lat:14.408,lon:121.041},{name:"Iloilo City",lat:10.720,lon:122.562}];
+const SEV={act:{name:"Act Now",line:"Confirm staff safety and activate the BCP site plan."},prep:{name:"Prepare",line:"Check backup power and connectivity; brief team leads."},mon:{name:"Monitor",line:"No action needed; keep watching."}};
+const SEVORD={act:0,prep:1,mon:2,clr:3};
+const VIEWS=[["home","Home","i-home"],["alerts","Alerts","i-alerts"],["map","Map","i-map"],["outages","Outages","i-outage"],["more","More","i-more"]];
+const PH_PATH="M199,115L205,117L218,125L228,128L232,129L235,127L240,121L242,120L244,122L246,127L245,131L241,137L240,153L243,163L249,168L250,173L254,175L250,187L243,203L239,213L233,214L226,217L218,223L217,227L219,233L210,247L210,249L222,271L219,273L219,277L225,293L230,299L237,302L242,303L243,301L245,300L242,294L253,287L258,287L267,290L270,292L276,302L275,308L277,310L282,310L284,307L285,303L283,301L285,298L290,301L305,307L306,308L304,311L296,312L294,314L297,319L305,329L303,336L307,335L314,339L317,339L317,348L314,357L310,356L307,352L310,343L309,342L302,344L297,344L289,339L285,338L284,331L279,322L268,315L264,311L255,303L253,303L252,305L254,314L257,318L260,324L260,330L257,332L254,330L253,325L249,319L237,308L225,302L222,303L214,306L212,308L212,312L208,314L203,314L199,313L195,310L192,310L189,305L184,304L181,308L180,292L183,288L192,280L193,278L193,274L191,271L183,269L179,265L177,269L179,281L178,282L173,282L171,280L170,276L167,273L166,268L161,268L159,266L157,255L153,243L152,226L147,220L147,210L149,207L157,213L162,218L169,217L170,216L171,211L169,204L168,194L168,190L172,182L173,165L170,154L179,125L179,120L188,116L192,117L199,115ZM51,522L47,525L48,522L53,511L73,490L79,489L82,486L118,446L126,441L128,437L129,433L127,426L136,406L138,407L139,409L138,416L139,418L137,422L144,440L140,444L131,447L128,450L124,458L108,463L107,466L108,469L95,490L83,496L78,505L69,511L61,514L59,518L51,522ZM253,395L258,397L262,396L267,396L270,399L269,402L277,398L279,399L277,409L273,415L265,420L264,427L260,428L254,432L242,435L236,439L232,442L231,440L233,434L232,430L232,425L236,416L238,393L236,391L230,388L231,386L232,384L235,384L245,389L253,395ZM278,497L273,498L271,496L268,487L258,482L250,472L249,467L252,462L262,460L267,457L268,449L266,440L271,432L272,427L274,424L283,420L293,423L295,429L292,437L286,447L284,455L279,465L279,476L285,486L285,489L282,495L278,497ZM334,406L337,408L340,407L344,404L348,405L352,412L352,422L351,429L357,435L358,442L361,448L361,449L357,449L356,452L350,445L352,455L352,459L342,453L343,447L341,442L343,431L341,425L338,422L331,424L329,423L326,405L324,401L325,399L326,399L333,404L334,406ZM360,359L363,362L363,367L370,370L372,372L370,375L371,378L369,382L370,396L375,407L373,410L375,411L378,413L380,417L379,418L375,415L368,415L360,414L357,409L352,406L348,398L350,394L351,389L346,389L338,379L332,377L329,374L324,364L323,357L334,359L357,357L360,359ZM183,321L194,321L200,325L203,323L216,336L213,343L216,354L211,363L210,368L207,368L204,371L201,371L193,362L191,354L187,350L186,341L182,335L176,330L174,324L169,324L172,319L183,321ZM390,487L393,490L397,489L397,495L402,502L402,506L395,516L404,521L405,527L408,532L407,547L412,553L412,570L407,580L401,585L398,584L397,586L399,591L397,608L394,600L391,586L383,567L378,569L376,576L372,579L366,588L366,592L374,601L377,611L377,621L369,633L364,636L362,635L360,628L361,619L360,617L358,618L352,625L350,625L337,620L320,611L315,604L311,583L314,575L319,569L320,564L311,553L303,550L299,547L294,547L292,548L291,550L291,553L288,564L280,559L277,552L272,558L267,559L265,551L262,549L258,549L252,554L239,582L238,583L235,583L232,581L230,577L231,572L236,565L239,548L247,539L260,535L269,534L273,531L273,526L275,523L279,519L286,517L290,512L299,515L303,518L306,523L307,532L302,538L304,538L312,534L318,532L328,516L329,516L336,519L340,517L342,505L346,501L356,505L359,499L365,500L370,499L372,494L367,473L369,470L371,470L385,479L390,487ZM287,482L286,483L285,480L289,464L288,461L301,441L301,438L309,421L311,413L313,409L314,437L312,444L310,447L304,451L300,455L292,476L287,482ZM231,104L228,107L227,106L228,103L230,100L232,100L233,102L231,104ZM215,86L216,89L213,89L209,86L210,84L215,86ZM232,45L230,46L232,42L235,41L232,45ZM229,29L227,32L226,32L226,30L228,26L229,29ZM201,617L203,620L210,620L211,621L206,625L203,622L198,624L196,623L192,624L190,622L191,620L196,616L201,617ZM42,545L40,548L38,544L38,539L39,538L42,537L42,545ZM153,441L148,442L147,438L150,434L154,436L156,437L153,441ZM160,373L163,373L165,371L166,374L169,377L168,380L160,380L156,380L154,377L151,372L152,367L160,373ZM157,392L154,393L154,392L150,382L153,381L154,382L159,386L157,392ZM259,441L255,443L254,440L255,436L259,431L261,430L263,434L259,441ZM335,469L335,470L330,470L326,475L317,476L309,475L307,473L305,467L308,463L314,460L319,455L325,454L334,459L333,465L335,469ZM166,650L163,653L161,651L160,653L156,654L154,657L151,658L149,657L149,655L162,647L164,646L166,650ZM237,603L232,603L226,595L227,593L231,593L236,590L246,596L244,597L242,601L237,603ZM392,469L389,466L390,463L393,458L395,462L394,465L396,468L395,469L392,469ZM378,463L377,465L370,455L371,448L374,445L377,442L377,444L376,450L378,457L378,463ZM166,310L167,313L160,309L160,306L164,307L166,310ZM231,318L234,318L238,321L239,325L236,331L234,332L227,327L227,323L229,317L231,318ZM238,366L234,376L232,372L233,370L231,367L233,363L234,356L240,354L238,366ZM259,368L257,369L251,363L250,362L252,360L257,360L260,363L259,368ZM284,346L287,352L271,338L271,336L275,335L281,344L284,346ZM303,362L303,365L302,364L296,355L297,353L300,356L303,362ZM301,369L308,373L313,381L314,390L306,383L301,382L302,380L297,376L294,372L291,371L289,372L279,383L283,364L282,357L295,362L301,369ZM326,315L325,317L321,317L319,319L314,316L313,313L317,308L317,301L318,299L321,297L324,302L328,305L328,313L326,315ZM241,298L241,300L232,293L232,291L241,298ZM235,260L236,261L233,264L235,270L233,274L230,273L231,271L231,268L227,261L228,258L233,258L235,260ZM324,436L323,436L325,432L326,432L327,435L324,436ZM362,461L362,463L357,457L356,454L360,455L362,461ZM270,564L271,566L267,567L265,567L265,564L266,563L268,564L270,563L270,564ZM381,581L381,584L377,577L379,573L381,575L381,581ZM336,400L331,401L329,399L326,393L329,392L332,393L334,394L336,398L336,400ZM343,494L342,497L338,495L337,493L337,491L341,490L343,494ZM205,97L204,99L203,98L202,94L203,93L205,97ZM150,399L151,401L149,405L145,403L145,401L150,399ZM302,409L305,414L302,414L300,410L302,409ZM246,359L244,360L244,358L245,356L246,359ZM389,476L388,477L387,475L388,470L388,470L389,473L389,476ZM345,396L344,398L343,398L341,394L340,391L343,393L345,396ZM53,531L50,532L50,527L53,528L53,531ZM300,491L300,495L297,496L294,495L292,491L298,489L300,491Z";
 const SMALL=new Set(["a","an","and","as","at","by","for","in","of","on","or","per","the","to","vs","via"]);
 const titleCase=s=>String(s).split(" ").map((w,i)=>(i&&SMALL.has(w.toLowerCase()))?w.toLowerCase():(/^[A-Z0-9]{2,}$/.test(w)?w:w.charAt(0).toUpperCase()+w.slice(1))).join(" ");
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 const plural=(n,a,b)=>`${n.toLocaleString()} ${n===1?a:b}`;
-const typeColor=t=>{const x=TYPES.find(y=>y[0].toLowerCase()===String(t).toLowerCase());return x?`var(${x[1]})`:"var(--t-system)"};
-let CLEARED=new Set();
-const isOpen=r=>!CLEARED.has(r.id);
-// "m/d/yyyy hh:mm" -> sortable key and ISO display
-const parseDT=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(s||""));if(!m)return null;return{k:+m[3]*1e8+ +m[1]*1e6+ +m[2]*1e4+(+(m[4]||0))*100+ +(m[5]||0),iso:`${m[3]}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}${m[4]!=null?" "+m[4].padStart(2,"0")+":"+m[5]:""}`}};
-const isoDT=s=>{const p=parseDT(s);return p?p.iso:(s||"–")};
+const typeKey=t=>{const x=TYPES.find(y=>y[0].toLowerCase()===String(t||"").toLowerCase());return x?x[1]:"system"};
+const icon=(id,cls="i")=>`<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const isOutage=t=>/outage/i.test(t||"");
+// "m/d/yyyy hh:mm" (Philippine time) -> Date
+const phDate=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(s||""));return m?new Date(Date.UTC(+m[3],+m[1]-1,+m[2],(+(m[4]||0))-8,+(m[5]||0))):null};
+const phFmt=d=>d?d.toLocaleString("en-US",{timeZone:"Asia/Manila",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" PHT":"–";
+const isoPH=d=>{if(!d)return"–";const p=new Date(d.getTime()+8*36e5);return p.toISOString().slice(0,16).replace("T"," ")};
 const etFmt=iso=>{try{return new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" ET"}catch(e){return iso||"–"}};
+const ago=d=>{if(!d)return"";const m=Math.round((Date.now()-d)/6e4);if(m<1)return"just now";if(m<60)return`${m} min ago`;const h=Math.round(m/60);if(h<48)return`${h} h ago`;return`${Math.round(h/24)} days ago`};
+const km=(a,b,c,d)=>{const p=Math.PI/180,x=Math.sin((c-a)*p/2)**2+Math.cos(a*p)*Math.cos(c*p)*Math.sin((d-b)*p/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
+const COMPASS=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 
-const PAGE=()=>matchMedia("(max-width:600px)").matches?25:100;
-let LOG=[],RUNS=[],STATE=null,ROWS=[],loaded=false,shown=PAGE(),sortKey="issued",sortDir=-1;
-const F={type:new Set(),status:new Set(),event:new Set(),run:new Set(),q:""};
-const FDEF={type:{cap:"Hazard Type",get:r=>r.type||"(blank)"},status:{cap:"Status",get:r=>isOpen(r)?"Open":"Cleared"},event:{cap:"Event",get:r=>r.id||"(blank)"},run:{cap:"Run",get:r=>r._run}};
+// ---------- state ----------
+let ROWS=[],EVENTS=new Map(),RUNS=[],loaded=false,DATA_NOTE="",PLAN={used:null,limit:null,refused:0};
+const F={sev:new Set(),type:new Set(),status:new Set(),event:new Set(),run:new Set(),q:""};
+let MODE="events",shown=0,sortKey="sev",sortDir=1,ROUTE={view:"home",params:{}},SITE=localStorage.getItem("phf_site")||"All";
+const PAGE=()=>matchMedia("(max-width:900px)").matches?25:100;
 
+// ---------- names ----------
+function quakeName(r){
+ const nm=String(r.name||"");const m=/^M?([\d.]+)\s+(.*)$/.exec(nm);if(!m)return{t:nm,s:""};
+ let rest=m[2],prov="";const pm=/\(([^()]+)\)\s*$/.exec(rest);
+ if(pm){prov=pm[1];rest=rest.slice(0,pm.index).replace(/\s*\([^()]*\)\s*$/,"").trim()}
+ const bm=/^0*(\d+)\s*km\s+([NS])\s*(\d+)°?\s*([EW])\s+of\s+(.+)$/i.exec(rest);
+ if(bm){const a=+bm[3];let deg=bm[2].toUpperCase()==="N"?(bm[4].toUpperCase()==="E"?a:360-a):(bm[4].toUpperCase()==="E"?180-a:180+a);rest=`${bm[1]} km ${COMPASS[Math.round(((deg%360)+360)%360/22.5)%16]} of ${bm[5]}`}
+ else rest=rest.replace(/^0+(\d)/,"$1");
+ if(!prov){const c=/of\s+([^,]+)(?:,|$)/.exec(rest);prov=c?c[1].trim():"Philippines"}
+ return{t:`M${m[1]} · ${prov}`,s:rest}
+}
+const evName=r=>r.type==="Earthquake"?quakeName(r):{t:r.name||r.id,s:""};
+
+// ---------- severity ----------
+const levelOf=r=>{const s=String(r.sig||"");let m=/Signal\s+No\.?\s*(\d)/i.exec(s);if(m)return{n:+m[1],label:`Signal No. ${m[1]}`};m=/Alert\s+Level\s+(\d)/i.exec(s);if(m)return{n:+m[1],label:`Alert Level ${m[1]}`};m=/GDACS\s+(Red|Orange|Green)/i.exec(s);if(m){const n={green:1,orange:2,red:3}[m[1].toLowerCase()];return{n,label:`GDACS ${m[1]}`}}return null};
+const atSite=r=>SITES.filter(s=>(String(r.area||"")+" "+String(r.site||"")).toLowerCase().includes(s.name.toLowerCase()));
+function severity(ev){
+ const r=ev.last;if(String(r.status||"").toLowerCase()==="cleared")return"clr";
+ const t=r.type,s=String(r.sig||""),lv=levelOf(r);
+ if(num(r.surge)||/tsunami/i.test(s+" "+(r.name||"")))return"act";
+ if(/GDACS\s+Red/i.test(s))return"act";
+ if(t==="Storm"){const n=/Signal/i.test(s)&&lv?lv.n:null;if(n!=null)return n>=3?"act":n===2?"prep":"mon";return/GDACS\s+Orange/i.test(s)?"prep":"mon"}
+ if(t==="Volcano"){const n=/Alert/i.test(s)&&lv?lv.n:null;if(n!=null)return n>=3?"act":n===2?"prep":"mon";return/GDACS\s+Orange/i.test(s)?"prep":"mon"}
+ if(t==="Earthquake"){const mg=num(r.mag)||0,dp=num(r.dep),close=ev.near.some(n=>n.km<=100);if(mg>=6||(mg>=5&&dp!=null&&dp<=70)||(close&&mg>=4))return"act";return mg>=5?"prep":"mon"}
+ if(isOutage(t)){const sites=atSite(r);if(/scheduled/i.test(r.status||""))return sites.length?"prep":"mon";if(!sites.length)return"prep";const rest=phDate(r.rest);return(!rest||rest-Date.now()>4*36e5)?"act":"prep"}
+ return"mon";
+}
+const defaultRadius=r=>{const rad=num(r.rad);if(rad)return rad;if(r.type==="Earthquake"){const m=num(r.mag)||0;return m>=7?400:m>=6?250:150}if(r.type==="Volcano")return 50;if(r.type==="Storm")return 300;return 0};
+
+// ---------- model ----------
+function build(){
+ EVENTS=new Map();
+ ROWS.forEach(r=>{if(!EVENTS.has(r.id))EVENTS.set(r.id,{id:r.id,rows:[]});EVENTS.get(r.id).rows.push(r)});
+ EVENTS.forEach(ev=>{
+  ev.rows.sort((a,b)=>a._n-b._n);ev.last=ev.rows[ev.rows.length-1];
+  ev.rows.forEach(r=>{r._ev=ev;r._latest=r===ev.last});
+  const lat=num(ev.last.lat),lon=num(ev.last.lon);ev.lat=lat;ev.lon=lon;
+  ev.near=[];
+  if(lat!=null&&lon!=null){const R=defaultRadius(ev.last);SITES.forEach(s=>{const d=km(lat,lon,s.lat,s.lon);ev.near.push({site:s.name,km:d,inside:R>0&&d<=R})})}
+  if(isOutage(ev.last.type))atSite(ev.last).forEach(s=>{ev.near=ev.near.filter(n=>n.site!==s.name);ev.near.push({site:s.name,km:0,inside:true,text:true})});
+  ev.sev=severity(ev);ev.open=ev.sev!=="clr";
+  const lv=levelOf(ev.last);ev.trend=null;
+  if(lv)for(let i=ev.rows.length-2;i>=0;i--){const p=levelOf(ev.rows[i]);if(p&&p.n!==lv.n&&p.label.split(" ")[0]===lv.label.split(" ")[0]){ev.trend={dir:lv.n>p.n?"up":"down",from:p.label};break}}
+  ev.when=phDate(ev.last.issued);ev.nm=evName(ev.last);
+ });
+ for(const k of ["sev","type","status","event","run"]){const vals=new Set(ROWS.map(FDEF[k].get));for(const v of [...F[k]])if(!vals.has(v))F[k].delete(v)}
+}
+const evList=()=>[...EVENTS.values()];
+const activeEvents=()=>evList().filter(e=>e.open).sort((a,b)=>SEVORD[a.sev]-SEVORD[b.sev]||(b.when||0)-(a.when||0));
+const nearestSite=ev=>ev.near.filter(n=>n.inside).sort((a,b)=>a.km-b.km)[0];
+
+// ---------- filters ----------
+const sevName=r=>r._ev.sev==="clr"?"Cleared":SEV[r._ev.sev].name;
+const FDEF={sev:{cap:"Warning Level",get:sevName,order:["Act Now","Prepare","Monitor","Cleared"]},type:{cap:"Hazard Type",get:r=>r.type||"(blank)"},status:{cap:"Status",get:r=>r._ev.open?"Open":"Cleared",order:["Open","Cleared"]},event:{cap:"Event",get:r=>r.id||"(blank)"},run:{cap:"Run",get:r=>r._run||"(before the run log)"}};
 function pass(r,skip){
  for(const k in FDEF){if(k===skip)continue;const s=F[k];if(s.size&&!s.has(FDEF[k].get(r)))return false}
- if(F.q){const q=F.q.toLowerCase();if(!["id","name","area","prov","sig","src","bn"].some(c=>String(r[c]||"").toLowerCase().includes(q)))return false}
+ if(F.q){const q=F.q.toLowerCase();if(!["id","name","area","prov","sig","src","bn","site","acct","sys"].some(c=>String(r[c]||"").toLowerCase().includes(q)))return false}
  return true;
 }
-function rebuild(){
- ROWS=[];
- for(const run of RUNS){const rows=Array.isArray(run.rows)?run.rows:[];rows.forEach((r,i)=>ROWS.push(Object.assign({},r,{_run:run._label,_runAt:run.at||"",_i:i})))}
- // An event is closed when its latest row (CSV order) is Cleared, so a reopened outage shows as open again.
- const lastRow=new Map();ROWS.forEach(r=>{const p=lastRow.get(r.id);if(!p||(r._n??0)>=(p._n??0))lastRow.set(r.id,r)});
- CLEARED=new Set([...lastRow.values()].filter(r=>String(r.status||"").toLowerCase()==="cleared").map(r=>r.id));
- for(const k in FDEF){const vals=new Set(ROWS.map(FDEF[k].get));for(const v of [...F[k]])if(!vals.has(v))F[k].delete(v)}
-}
-function render(){renderStrip();renderCards();renderFilters();renderTable();renderLog();renderPlan()}
-
-function renderStrip(){
- const el=$("strip");
- if(!loaded){return}
- const last=RUNS[0];const parts=[];
- parts.push(`<div class="st"><b>Screening</b><span>Every Hour</span><div class="foot">Daily sweeps 6:40 AM and 11:40 AM ET; GitHub Actions, free</div></div>`);
- if(DATA_ERR)parts.push(`<div class="st warn"><b>Data</b><span>${esc(DATA_ERR)}</span><div class="foot">The first scheduled run creates the data files.</div></div>`);
- if(last){const age=(Date.now()-new Date(last.at).getTime())/864e5;
-  parts.push(`<div class="st ${age>3?"warn":""}"><b>Last Logged Run</b><span>${esc(etFmt(last.at))}</span><div class="foot">${esc(titleCase(last.mode||"run"))} · ${plural(+last.newCount||0,"new row","new rows")}${age>3?" · over 3 days old":""}</div><div class="foot"><a href="#log-card">Open the run log</a></div></div>`)}
- else parts.push(`<div class="st"><b>Last Logged Run</b><span>No runs yet</span><div class="foot">The first scheduled run will fill this page.</div></div>`);
- const act=activeRows(),evs=[...new Map(act.map(r=>[r.id,r])).values()];
- parts.push(`<div class="st ${evs.length?"on":""}"><b>Active Hazards</b><span>${evs.length?esc(evs.slice(0,3).map(a=>a.name||a.id).join(" · ")):"None reported"}</span>${evs.length>3?`<div class="foot">and ${evs.length-3} more</div>`:""}</div>`);
- if(PLAN.used!=null&&PLAN.limit&&PLAN.used>=PLAN.limit*0.8)parts.push(`<div class="st ${PLAN.used>=PLAN.limit?"warn":"on"}"><b>Weekly Plan</b><span>${PLAN.used>=PLAN.limit?"Limit reached":`${PLAN.used} of ${PLAN.limit} runs used`}</span><div class="foot"><a href="#plan-card">Open the plan</a></div></div>`);
- const warn=last&&Array.isArray(last.warnings)?last.warnings:[];
- if(warn.length)parts.push(`<div class="st warn"><b>Sources Not Reached</b><span>${esc(warn.map(w=>w.source.toUpperCase()).join(", "))}</span><div class="foot">Last run; the other sources still added rows</div></div>`);
- el.innerHTML=parts.join("");
-}
-function renderCards(){
- const base=ROWS.filter(r=>pass(r,"type"));
- $("cards").innerHTML=TYPES.map(([t,c])=>{
-  const rs=base.filter(r=>(r.type||"")===t);const ev=new Set(rs.map(r=>r.id));const open=new Set(rs.filter(isOpen).map(r=>r.id));
-  const sel=F.type.has(t);
-  return `<button class="card" style="--c:var(${c})" data-t="${esc(t)}" aria-pressed="${sel}" title="${esc(plural(ev.size,"event","events"))}, ${esc(plural(rs.length,"row","rows"))}"><span class="l">${esc(titleCase(t))} Events</span><span class="n">${ev.size.toLocaleString()}</span><span class="s ${open.size?"open":""}">${open.size?plural(open.size,"open","open"):"None open"}</span></button>`}).join("");
- $("cards").querySelectorAll(".card").forEach(b=>b.onclick=()=>{const t=b.dataset.t;F.type.has(t)?F.type.delete(t):F.type.add(t);shown=PAGE();render();focusBack(`.card[data-t="${CSS.escape(t)}"]`)});
+const base=()=>MODE==="events"?evList().map(e=>e.last):ROWS;
+function items(){
+ const rs=base().filter(r=>pass(r));
+ const key=r=>sortKey==="sev"?SEVORD[r._ev.sev]*1e13-((phDate(r.issued)||0)/1):sortKey==="issued"?((phDate(r.issued)||0)/1):String(sortKey==="name"?r._ev.nm.t:r[sortKey]||"").toLowerCase();
+ rs.sort((a,b)=>{const x=key(a),y=key(b);if(x<y)return -sortDir;if(x>y)return sortDir;return b._n-a._n});
+ return rs;
 }
 let openPanel=null;
 function renderFilters(){
  document.querySelectorAll(".ff[data-f]").forEach(ff=>{
   const k=ff.dataset.f,d=FDEF[k],s=F[k];
-  const base=ROWS.filter(r=>pass(r,k));const cnt=new Map();base.forEach(r=>{const v=d.get(r);cnt.set(v,(cnt.get(v)||0)+1)});
+  const cnt=new Map();base().filter(r=>pass(r,k)).forEach(r=>{const v=d.get(r);cnt.set(v,(cnt.get(v)||0)+1)});
   let opts=[...new Set(ROWS.map(d.get))];
-  if(k==="run")opts.sort((a,b)=>RUNS.findIndex(x=>x._label===a)-RUNS.findIndex(x=>x._label===b));else opts.sort();
+  if(d.order)opts.sort((a,b)=>d.order.indexOf(a)-d.order.indexOf(b));else if(k==="run")opts.sort((a,b)=>b<a?-1:1);else opts.sort();
   const val=s.size===0?"All":s.size===1?[...s][0]:`${s.size} selected`;
   const isOpenP=openPanel===k;
-  ff.innerHTML=`<span class="cap" id="cap-${k}">${esc(d.cap)}</span><button class="ctl dd" id="f-${k}" aria-haspopup="dialog" aria-expanded="${isOpenP}" aria-controls="p-${k}" aria-label="${esc(d.cap)}: ${esc(val)}" title="${esc(val)}">${esc(k==="type"&&s.size===1?titleCase(val):val)}</button>`+
+  ff.innerHTML=`<span class="cap" id="cap-${k}">${esc(d.cap)}</span><button type="button" class="dd" id="f-${k}" aria-haspopup="dialog" aria-expanded="${isOpenP}" aria-controls="p-${k}" aria-label="${esc(d.cap)}: ${esc(val)}" title="${esc(val)}">${esc(val)}</button>`+
    (isOpenP?`<div class="panel" id="p-${k}" role="dialog" aria-labelledby="cap-${k}"><label><input type="checkbox" data-all ${s.size?"":"checked"}> All</label>${opts.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${s.has(v)?"checked":""}> ${esc(v)}<span class="cnt">${(cnt.get(v)||0).toLocaleString()}</span></label>`).join("")}</div>`:"");
-  ff.querySelector(".ctl").onclick=e=>{e.stopPropagation();openPanel=isOpenP?null:k;renderFilters();focusBack(`#f-${k}`)};
+  ff.querySelector(".dd").onclick=e=>{e.stopPropagation();openPanel=isOpenP?null:k;renderFilters();focusBack(`#f-${k}`)};
   if(isOpenP){const p=ff.querySelector(".panel");p.onclick=e=>e.stopPropagation();
-   p.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{if(inp.dataset.all!==undefined)s.clear();else inp.checked?s.add(inp.value):s.delete(inp.value);shown=PAGE();render();focusBack(inp.dataset.all!==undefined?`#p-${k} input[data-all]`:`#p-${k} input[value="${CSS.escape(inp.value)}"]`)})}
+   p.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{if(inp.dataset.all!==undefined)s.clear();else inp.checked?s.add(inp.value):s.delete(inp.value);shown=PAGE();renderAlerts();focusBack(inp.dataset.all!==undefined?`#p-${k} input[data-all]`:`#p-${k} input[value="${CSS.escape(inp.value)}"]`)})}
  });
- const chips=[];for(const k in FDEF)for(const v of F[k])chips.push(`<button class="chip" data-k="${k}" data-v="${esc(v)}">${esc(FDEF[k].cap)}: ${esc(v)} ×</button>`);
- if(F.q)chips.push(`<button class="chip" data-k="q">Search: ${esc(F.q)} ×</button>`);
+ const chips=[];for(const k in FDEF)for(const v of F[k])chips.push(`<button type="button" class="chip" data-k="${k}" data-v="${esc(v)}">${esc(FDEF[k].cap)}: ${esc(v)} ×</button>`);
+ if(F.q)chips.push(`<button type="button" class="chip" data-k="q">Search: ${esc(F.q)} ×</button>`);
  $("chips").innerHTML=chips.join("");
- $("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{if(c.dataset.k==="q"){F.q="";$("q").value=""}else F[c.dataset.k].delete(c.dataset.v);render()});
+ $("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{if(c.dataset.k==="q"){F.q="";$("q").value=""}else F[c.dataset.k].delete(c.dataset.v);shown=PAGE();renderAlerts()});
  $("clr").disabled=!chips.length;
+ const n=chips.length;$("ftoggle").textContent=n?`Filters (${n})`:"Filters";
 }
 function focusBack(sel){const el=document.querySelector(sel);if(el)el.focus({preventScroll:true})}
 document.addEventListener("click",()=>{if(openPanel){openPanel=null;renderFilters()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&openPanel){const k=openPanel;openPanel=null;renderFilters();focusBack(`#f-${k}`)}});
-$("clr").onclick=()=>{for(const k in FDEF)F[k].clear();F.q="";$("q").value="";shown=PAGE();render()};
-let qt;$("q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();shown=PAGE();render();focusBack("#q")},180)};
+$("clr").onclick=()=>{for(const k in FDEF)F[k].clear();F.q="";$("q").value="";shown=PAGE();renderAlerts()};
+$("ftoggle").onclick=()=>{const o=$("fbar").classList.toggle("open");$("ftoggle").setAttribute("aria-expanded",o)};
+let qt;$("q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();shown=PAGE();renderAlerts();focusBack("#q")},180)};
+const setMode=m=>{MODE=m;$("m-events").setAttribute("aria-pressed",m==="events");$("m-rows").setAttribute("aria-pressed",m==="rows");shown=PAGE();renderAlerts()};
+$("m-events").onclick=()=>setMode("events");$("m-rows").onclick=()=>setMode("rows");
+function goAlerts(f){for(const k in FDEF)F[k].clear();F.q="";$("q").value="";for(const k in f)(f[k]||[]).forEach(v=>F[k].add(v));MODE="events";$("m-events").setAttribute("aria-pressed","true");$("m-rows").setAttribute("aria-pressed","false");shown=PAGE();location.hash="#/alerts"}
 
-const TD=(c,l,h)=>`<td class="${c}" data-l="${esc(titleCase(l))}"><div class="v">${h}</div></td>`;
-const VIEW=[["id","Event"],["bn","Bulletin"],["issued","Issued"],["pt","Point","num"],["area","Area"],["sig","Signal / Alert Level"],["rest","Expected Restoration"],["status","Status"]];
-function filtered(){
- const rs=ROWS.filter(r=>pass(r));
- const key=r=>sortKey==="issued"?((parseDT(r.issued)||{k:0}).k):sortKey==="pt"?(+r.pt||0):String(r[sortKey]||"").toLowerCase();
- rs.sort((a,b)=>{const x=key(a),y=key(b);if(x<y)return -sortDir;if(x>y)return sortDir;if(a.id!==b.id)return a.id<b.id?-1:1;return (+a.pt||0)-(+b.pt||0)});
- return rs;
+// ---------- components ----------
+const sevPill=s=>s==="clr"?`<span class="sv clr">${icon("i-check")}Cleared</span>`:`<span class="sv ${s}">${icon("i-"+s)}${SEV[s].name}</span>`;
+const evHref=id=>"#/alerts?event="+encodeURIComponent(id);
+function evCard(ev,opt={}){
+ const r=ev.last,tk=typeKey(r.type),lv=levelOf(r),ns=nearestSite(ev);
+ const meta=[lv?lv.label:(r.sig||""),ev.nm.s||(r.area&&!String(ev.nm.t).includes(r.area)?r.area:""),r.prov,ev.when?ago(ev.when):""].filter(Boolean).join(" · ");
+ const tags=[];
+ if(ev.trend)tags.push(`<span class="tag ${ev.trend.dir}">${ev.trend.dir==="up"?"↑":"↓"} From ${esc(ev.trend.from)}</span>`);
+ if(ns)tags.push(`<span class="tag near">${ns.text?"At":"Within reach of"} ${esc(ns.site)}${ns.text?"":` · ${Math.round(ns.km)} km`}</span>`);
+ if(r.rest&&ev.open)tags.push(`<span class="tag">Restore by ${esc(phFmt(phDate(r.rest)))}</span>`);
+ return `<a class="ev ${ev.sev}" href="${evHref(ev.id)}" style="--c:var(--t-${tk})"><span class="tic">${icon("i-"+tk)}</span><span class="bd"><span class="t">${esc(ev.nm.t)}</span>${meta?`<span class="m">${esc(meta)}</span>`:""}${tags.length?`<span class="tags">${tags.join("")}</span>`:""}</span>${sevPill(ev.sev)}</a>`;
 }
-function renderTable(){
- const t=$("t1"),rs=filtered();
- t.tHead.innerHTML="<tr>"+VIEW.map(([k,l,c])=>`<th class="${c||""}" data-k="${k}" aria-sort="${sortKey===k?(sortDir>0?"ascending":"descending"):"none"}" tabindex="0">${esc(titleCase(l))}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
- t.tHead.querySelectorAll("th").forEach(th=>{const go=()=>{const k=th.dataset.k;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=k==="issued"?-1:1}renderTable()};th.onclick=go;th.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
- const ev=new Set(rs.map(r=>r.id));
- $("rmeta").textContent=loaded?`${plural(rs.length,"row","rows")} · ${plural(ev.size,"event","events")}`:"";
- if(!loaded){t.tBodies[0].innerHTML=`<tr><td class="empty" colspan="8">Loading…</td></tr>`;return}
- if(!rs.length){t.tBodies[0].innerHTML=`<tr><td class="empty" colspan="8">${ROWS.length?"No rows match these filters.":"No rows yet. The first scheduled run will add them."}</td></tr>`;$("more").hidden=true;return}
- t.tBodies[0].innerHTML=rs.slice(0,shown).map(r=>{
-  const open=isOpen(r);
-  return `<tr>`+TD("ev","Event",`<span class="tp" style="--c:${typeColor(r.type)}"><i></i>${esc(r.id)}</span><span class="sub">${esc(r.name)}</span>`)+
-  TD("nw","Bulletin",esc(r.bn||"–"))+TD("nw","Issued",esc(isoDT(r.issued)))+TD("num","Point",esc(r.pt||"–"))+
-  TD("txt","Area",esc(r.area||(r.lat&&r.lon?`${r.lat}, ${r.lon}`:"–"))+(r.prov?`<span class="sub">${esc(r.prov)}</span>`:""))+
-  TD("txt","Signal / Alert Level",esc(r.sig||"–"))+TD("txt","Expected Restoration",esc(r.rest||"–"))+
-  TD("","Status",`<span class="pill ${open?"open":"ok"}">${open?"Open":"Cleared"}</span>`)+`</tr>`}).join("");
+
+// ---------- views ----------
+function renderHeader(){
+ const last=RUNS[0],el=$("asof");
+ if(!loaded){return}
+ const at=last?new Date(last.at):null,age=at?(Date.now()-at)/36e5:null;
+ const warn=last&&Array.isArray(last.warnings)&&last.warnings.length?last.warnings.map(w=>w.source.toUpperCase()).join(", "):"";
+ const stale=!at||age>14||!!DATA_NOTE;
+ el.classList.toggle("stale",stale||!!warn);
+ el.querySelector("span").textContent=DATA_NOTE?DATA_NOTE:!at?"No runs yet":(warn?`${warn} not reached · `:"")+`Updated ${ago(at)}`;
+ el.title=at?`Last logged run ${etFmt(last.at)}; checks run hourly`:"";
+ const nAct=activeEvents().filter(e=>e.sev==="act").length;
+ document.querySelectorAll('[data-tab="alerts"] .badge').forEach(b=>{b.hidden=!nAct;b.textContent=nAct});
+}
+function renderHome(){
+ const act=activeEvents(),by={act:[],prep:[],mon:[]};act.forEach(e=>by[e.sev].push(e));
+ $("tiers").innerHTML=loaded&&!act.length?`<div class="calm">${icon("i-check","i big")}<div><b>No Active Hazards</b><span>Nothing open in the feed. The next check runs within the hour.</span></div></div>`:
+  ["act","prep","mon"].map(s=>{const n=by[s].length;return`<a class="tier ${s} ${n?"":"none"}" href="#" data-sev="${s}">${icon("i-"+s,"i big")}<span class="tx"><span class="tl">${SEV[s].name}</span><span class="td">${n?esc(SEV[s].line):""}</span></span><span class="n">${n}</span>${icon("i-chev","i chev")}</a>`}).join("");
+ $("tiers").querySelectorAll("[data-sev]").forEach(a=>a.onclick=e=>{e.preventDefault();goAlerts({sev:[SEV[a.dataset.sev].name],status:["Open"]})});
+ const lw=RUNS[0]&&Array.isArray(RUNS[0].warnings)?RUNS[0].warnings:[];
+ $("home-banners").innerHTML=(DATA_NOTE==="Offline"?`<div class="banner warn">Offline: showing the last saved copy.</div>`:DATA_NOTE?`<div class="banner info">No data file yet. The first run adds it.</div>`:"")+(lw.length?`<div class="banner warn">Last check could not reach ${esc(lw.map(w=>w.source.toUpperCase()).join(", "))}. The other sources still updated.</div>`:"");
+ $("sites-sum").innerHTML=SITES.map(s=>{const evs=act.filter(e=>e.near.some(n=>n.site===s.name&&n.inside));const worst=evs.length?evs.map(e=>SEVORD[e.sev]).sort()[0]:9;return`<a class="site ${worst===0?"hot":worst===1?"warm":""}" href="#/map" data-site="${esc(s.name)}"><b>${esc(s.name)}</b><span>${evs.length}</span> <small class="meta">${evs.length===1?"event":"events"}</small></a>`}).join("");
+ $("sites-sum").querySelectorAll("[data-site]").forEach(a=>a.onclick=()=>{SITE=a.dataset.site;localStorage.setItem("phf_site",SITE)});
+ $("act-meta").textContent=loaded?plural(act.length,"open event","open events"):"";
+ $("home-evs").innerHTML=!loaded?`<p class="meta">Loading…</p>`:act.length?act.slice(0,6).map(e=>evCard(e)).join(""):`<p class="meta">No open events.</p>`;
+ $("home-all").hidden=!act.length;$("home-all").textContent=act.length>6?`See All ${act.length} in Alerts ›`:"See All Alerts ›";
+ const counts=new Map();act.forEach(e=>counts.set(e.last.type,(counts.get(e.last.type)||0)+1));
+ $("type-chips").innerHTML=TYPES.map(([t,k])=>{const n=counts.get(t)||0;return`<button type="button" class="tchip ${n?"":"zero"}" data-t="${esc(t)}" style="--c:var(--t-${k})">${icon("i-"+k)}${esc(titleCase(t))} <b>${n}</b></button>`}).join("");
+ $("type-chips").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>goAlerts({type:[b.dataset.t],status:["Open"]}));
+ const since=Date.now()-72*36e5,clr=evList().filter(e=>!e.open&&e.when&&e.when>since).sort((a,b)=>b.when-a.when);
+ $("clr-meta").textContent=clr.length?`${clr.length} in the last 3 days`:"none in the last 3 days";
+ $("clr-evs").innerHTML=clr.map(e=>evCard(e)).join("")||`<p class="meta">Nothing cleared in the last 3 days.</p>`;
+}
+const TD=(c,h)=>`<td class="${c}">${h}</td>`;
+function renderAlerts(){
+ renderFilters();renderDetail();
+ const rs=items(),evn=new Set(rs.map(r=>r.id)).size,t=$("t1");
+ $("list-title").textContent=MODE==="events"?"Events (Latest Row Each)":"All Rows (History)";
+ $("rmeta").textContent=loaded?`${plural(rs.length,"row","rows")} · ${plural(evn,"event","events")}`:"";
+ const H=[["sev","Warning Level"],["name","Event"],["type","Hazard Type"],["sig","Signal / Alert Level"],["issued","Issued (PHT)"],["area","Area"],["status","Status"]];
+ t.tHead.innerHTML="<tr>"+H.map(([k,l])=>`<th data-k="${k}" tabindex="0" aria-sort="${sortKey===k?(sortDir>0?"ascending":"descending"):"none"}">${esc(l)}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
+ t.tHead.querySelectorAll("th").forEach(th=>{const go=()=>{const k=th.dataset.k;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=k==="issued"?-1:1}renderAlerts()};th.onclick=go;th.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
+ if(!shown)shown=PAGE();
+ if(!loaded){t.tBodies[0].innerHTML=`<tr><td class="empty" colspan="7">Loading…</td></tr>`;$("l1").innerHTML="";return}
+ if(!rs.length){const msg=ROWS.length?`No rows match these filters. <button type="button" class="btn ghost sm" data-clr>Clear Filters</button>`:"No rows yet. The first run will add them.";t.tBodies[0].innerHTML=`<tr><td class="empty" colspan="7">${msg}</td></tr>`;$("l1").innerHTML=`<p class="meta" style="text-align:center">${msg}</p>`;document.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>$("clr").click());$("more").hidden=true;return}
+ const vis=rs.slice(0,shown);
+ t.tBodies[0].innerHTML=vis.map(r=>{const ev=r._ev,nm=r._latest?ev.nm:evName(r),old=!r._latest;
+  return`<tr class="clk ${old?"old":""}" data-ev="${esc(r.id)}">`+TD("nw",old?`<span class="pill old">Superseded</span>`:sevPill(ev.sev))+TD("txt",`<b>${esc(nm.t)}</b><span class="sub">${esc(nm.s||r.id)}</span>`)+TD("nw",esc(titleCase(r.type||"")))+TD("txt",esc(r.sig||"–"))+TD("nw",esc(isoPH(phDate(r.issued))))+TD("txt",esc(r.area||"–")+(r.prov?`<span class="sub">${esc(r.prov)}</span>`:""))+TD("nw",`<span class="pill ${String(r.status).toLowerCase()==="cleared"?"ok":"open"}">${esc(r.status||"–")}</span>`)+"</tr>"}).join("");
+ t.tBodies[0].querySelectorAll("tr[data-ev]").forEach(tr=>tr.onclick=()=>location.hash=evHref(tr.dataset.ev));
+ $("l1").innerHTML=vis.map(r=>r._latest?evCard(r._ev):`<a class="ev" href="${evHref(r.id)}" style="--c:var(--t-${typeKey(r.type)});opacity:.75"><span class="tic">${icon("i-"+typeKey(r.type))}</span><span class="bd"><span class="t">${esc(evName(r).t)}</span><span class="m">${esc([r.sig,isoPH(phDate(r.issued)),r.status].filter(Boolean).join(" · "))}</span></span><span class="pill old">Superseded</span></a>`).join("");
  $("more").hidden=rs.length<=shown;$("moreb").textContent=`Show Next ${Math.min(PAGE(),rs.length-shown)}`;
 }
-$("moreb").onclick=()=>{shown+=PAGE();renderTable()};
-$("totop").onclick=()=>scrollTo({top:0});
-addEventListener("scroll",()=>{$("totop").hidden=scrollY<1500},{passive:true});
-function renderLog(){
+$("moreb").onclick=()=>{shown+=PAGE();renderAlerts()};
+function renderDetail(){
+ const id=ROUTE.view==="alerts"?ROUTE.params.event:null,box=$("detail");
+ if(!id){box.innerHTML="";return}
+ const ev=EVENTS.get(id);
+ if(!ev){box.innerHTML=loaded?`<div class="banner warn" style="margin-top:0">This event isn't in the feed${ROWS.length?" any more":" yet"}. <a href="#/alerts">See All Alerts</a></div>`:"";return}
+ const r=ev.last,kv=COLS.filter(([k])=>r[k]&&!["id","name","link","type"].includes(k)).map(([k,l])=>`<dt>${esc(l)}</dt><dd>${esc(k==="issued"||k==="rest"||k==="ft"?phFmt(phDate(r[k]))||r[k]:r[k])}</dd>`).join("");
+ const near=ev.near.filter(n=>n.inside).map(n=>`${n.site}${n.text?"":` (${Math.round(n.km)} km)`}`).join(", ");
+ box.innerHTML=`<a class="back" href="#/alerts">${icon("i-back")}All Alerts</a><div class="detail"><div class="dhead ${ev.sev}"><span class="k">${icon("i-"+(ev.sev==="clr"?"check":ev.sev))}${ev.sev==="clr"?"Cleared":SEV[ev.sev].name} · ${esc(titleCase(r.type||""))}</span><h3>${esc(ev.nm.t)}</h3>${ev.nm.s?`<p>${esc(ev.nm.s)}</p>`:""}${ev.sev!=="clr"?`<p><b>${esc(SEV[ev.sev].line)}</b></p>`:""}</div>
+ <div class="dbody"><dl class="kv"><dt>Event ID</dt><dd>${esc(r.id)}</dd>${kv}${near?`<dt>Near Our Sites</dt><dd>${esc(near)}</dd>`:""}${ev.trend?`<dt>Trend</dt><dd>${ev.trend.dir==="up"?"Raised":"Lowered"} from ${esc(ev.trend.from)}</dd>`:""}</dl>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${r.link?`<a class="btn sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open ${esc(r.src||"Source")}</a>`:""}<button class="btn ghost sm" id="cp-ev" type="button">Copy This Event (${ev.rows.length})</button>${ev.lat!=null?`<a class="btn ghost sm" href="#/map">Show on Map</a>`:""}</div></div>
+ <div class="scroll"><table><thead><tr><th>Issued (PHT)</th><th>Bulletin No.</th><th>Signal / Alert Level</th><th>Status</th><th>Source</th></tr></thead><tbody>${ev.rows.slice().reverse().map(x=>`<tr class="${x._latest?"":"old"}">${TD("nw",esc(isoPH(phDate(x.issued))))}${TD("nw",esc(x.bn||"–"))}${TD("txt",esc(x.sig||"–"))}${TD("nw",esc(x.status||"–"))}${TD("txt",esc(x.src||"–"))}</tr>`).join("")}</tbody></table></div></div>`;
+ $("cp-ev").onclick=()=>copyRows(ev.rows,`Copied ${plural(ev.rows.length,"row","rows")}`);
+}
+function renderMap(){
+ const act=activeEvents(),W=429,H=680,K=40,C=Math.cos(13*Math.PI/180),X=lon=>(lon-116)*K*C,Y=lat=>(21.5-lat)*K,pxkm=K/111;
+ const pts=act.filter(e=>e.lat!=null&&e.lon>=114&&e.lon<=128&&e.lat>=4&&e.lat<=22);
+ const col={act:"#b42318",prep:"#b54708",mon:"#ffd84d"};
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of the Philippines with ${pts.length} open events and our three sites"><path class="land" d="${PH_PATH}"/>`;
+ pts.filter(e=>e.last.type==="Storm"||num(e.last.rad)).forEach(e=>{s+=`<circle cx="${X(e.lon).toFixed(1)}" cy="${Y(e.lat).toFixed(1)}" r="${(defaultRadius(e.last)*pxkm).toFixed(1)}" fill="none" stroke="${col[e.sev]}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/>`});
+ SITES.forEach(t=>{const x=X(t.lon),y=Y(t.lat);s+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" rx="2" fill="#12375f" stroke="#fff" stroke-width="1.5"/><text x="${x+9}" y="${y+4}" font-size="12" font-weight="700" fill="#12375f" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(t.name)}</text>`});
+ pts.slice().reverse().forEach(e=>{const r=e.sev==="act"?10:e.sev==="prep"?8:6.5;s+=`<a class="pt" href="${evHref(e.id)}" aria-label="${esc(e.nm.t)}, ${SEV[e.sev].name}"><title>${esc(e.nm.t)} · ${SEV[e.sev].name}</title><circle cx="${X(e.lon).toFixed(1)}" cy="${Y(e.lat).toFixed(1)}" r="${r}" fill="${col[e.sev]}" stroke="${e.sev==="mon"?"#8a6d00":"#fff"}" stroke-width="2"/></a>`});
+ $("mapsvg").innerHTML=s+"</svg>";
+ const unloc=act.filter(e=>e.lat==null&&!e.near.some(n=>n.text));
+ $("map-meta").textContent=loaded?`${plural(pts.length,"event","events")} on the map${unloc.length?` · ${unloc.length} without a location`:""}`:"";
+ const opts=["All",...SITES.map(x=>x.name)];
+ $("site-chips").innerHTML=opts.map(o=>`<button type="button" class="tchip" aria-pressed="${SITE===o}" data-s="${esc(o)}">${esc(o==="All"?"All Sites":o)}</button>`).join("");
+ $("site-chips").querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{SITE=b.dataset.s;localStorage.setItem("phf_site",SITE);renderMap()});
+ const rowsN=[];act.forEach(e=>e.near.forEach(n=>{if(SITE!=="All"&&n.site!==SITE)return;if(!n.inside&&n.km>600)return;rowsN.push({e,n})}));
+ rowsN.sort((a,b)=>(b.n.inside-a.n.inside)||SEVORD[a.e.sev]-SEVORD[b.e.sev]||a.n.km-b.n.km);
+ NEAR=rowsN;
+ $("near-title").textContent=SITE==="All"?"Near My Sites":`Near ${SITE}`;
+ const t=$("t-near");t.tHead.innerHTML=`<tr><th>Warning Level</th><th>Event</th><th>Site</th><th class="num">Distance</th><th>In Impact Radius</th></tr>`;
+ t.tBodies[0].innerHTML=rowsN.length?rowsN.map(({e,n})=>`<tr class="clk" data-ev="${esc(e.id)}">${TD("nw",sevPill(e.sev))}${TD("txt",`<b>${esc(e.nm.t)}</b>${e.nm.s?`<span class="sub">${esc(e.nm.s)}</span>`:""}`)}${TD("nw",esc(n.site))}${TD("num",n.text?"At site":Math.round(n.km).toLocaleString()+" km")}${TD("nw",n.inside?`<span class="pill open">Yes</span>`:`<span class="pill old">No</span>`)}</tr>`).join(""):`<tr><td class="empty" colspan="5">${loaded?"No open events within 600 km of "+(SITE==="All"?"our sites":SITE)+".":"Loading…"}</td></tr>`;
+ t.tBodies[0].querySelectorAll("tr[data-ev]").forEach(tr=>tr.onclick=()=>location.hash=evHref(tr.dataset.ev));
+ $("near-note").textContent="Impact radius: the row's own value, or 150–400 km for earthquakes (by magnitude), 50 km for volcanoes, 300 km for storms. Outages count when the Area or Office Site names the site."+(unloc.length?` Without a location: ${unloc.map(e=>e.nm.t).join(", ")}.`:"");
+}
+let NEAR=[];
+function renderOutages(){
+ const out=evList().filter(e=>isOutage(e.last.type)).sort((a,b)=>(b.open-a.open)||SEVORD[a.sev]-SEVORD[b.sev]||(b.when||0)-(a.when||0));
+ const open=out.filter(e=>e.open);
+ $("out-meta").textContent=loaded?plural(open.length,"open outage","open outages"):"";
+ $("out-evs").innerHTML=!loaded?`<p class="meta">Loading…</p>`:open.length?open.map(e=>evCard(e)).join(""):`<div class="calm">${icon("i-check","i big")}<div><b>No Open Outages</b><span>Report one with the button, or ask Claude to check advisories.</span></div></div>`;
+ const closed=out.filter(e=>!e.open).slice(0,5);
+ if(closed.length)$("out-evs").innerHTML+=`<details class="fold" style="margin-top:6px"><summary>Recently Cleared Outages</summary><div class="evs">${closed.map(e=>evCard(e)).join("")}</div></details>`;
+}
+function renderMore(){
  const t=$("t2");
- t.tHead.innerHTML="<tr>"+["Run Time","Mode","New Rows","Summary","Email"].map((l,i)=>`<th class="${i===2?"num":""}">${esc(titleCase(l))}</th>`).join("")+"</tr>";
+ t.tHead.innerHTML="<tr><th>Run Time (ET)</th><th>Mode</th><th class=\"num\">New Rows</th><th>Summary</th><th>Email</th></tr>";
  $("lmeta").textContent=loaded?plural(RUNS.length,"run","runs"):"";
- if(!RUNS.length){t.tBodies[0].innerHTML=`<tr><td class="empty" colspan="5">${loaded?"No runs logged yet.":"Loading…"}</td></tr>`;return}
- t.tBodies[0].innerHTML=RUNS.slice(0,60).map(r=>`<tr>`+TD("nw","Run Time",esc(etFmt(r.at)))+TD("nw","Mode",esc(titleCase(r.mode||"run")))+TD("num","New Rows",(+r.newCount||0).toLocaleString())+TD("txt","Summary",esc(r.summary||"–")+((r.warnings||[]).length?`<span class="sub">Not reached: ${esc(r.warnings.map(w=>w.source.toUpperCase()+" ("+w.warning+")").join("; "))}</span>`:""))+TD("txt","Email",esc(r.emailed?"Sent":(r.emailNote||"–")))+`</tr>`).join("");
+ t.tBodies[0].innerHTML=RUNS.length?RUNS.slice(0,60).map(r=>`<tr>${TD("nw",esc(etFmt(r.at)))}${TD("nw",esc(titleCase(r.mode||"run")))}${TD("num",(+r.newCount||0).toLocaleString())}${TD("txt",esc(r.summary||"–")+((r.warnings||[]).length?`<span class="sub">Not reached: ${esc(r.warnings.map(w=>w.source.toUpperCase()).join(", "))}</span>`:""))}${TD("txt",esc(r.emailed?"Sent":(r.emailNote||"–")))}</tr>`).join(""):`<tr><td class="empty" colspan="5">${loaded?"No runs logged yet.":"Loading…"}</td></tr>`;
+ renderPlan();
 }
+function render(){renderHeader();const v=ROUTE.view;if(v==="home")renderHome();else if(v==="alerts")renderAlerts();else if(v==="map")renderMap();else if(v==="outages")renderOutages();else renderMore()}
 
-function toast(m){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+// ---------- routing ----------
+const LEGACY={"#log-card":"#/more","#rows-card":"#/alerts","#cards":"#/home","#outage-card":"#/outages","#plan-card":"#/more","#email-card":"#/more"};
+function parseHash(){
+ let h=location.hash||"#/home";if(LEGACY[h])h=LEGACY[h];
+ const m=/^#\/(\w+)(?:\?(.*))?$/.exec(h);const view=m&&VIEWS.some(v=>v[0]===m[1])?m[1]:"home";
+ const params={};if(m&&m[2])m[2].split("&").forEach(p=>{const [k,v]=p.split("=");if(k)params[decodeURIComponent(k)]=decodeURIComponent(v||"")});
+ return{view,params};
+}
+const scrollMem={};
+function route(){
+ const prev=ROUTE.view;scrollMem[prev]=scrollY;
+ ROUTE=parseHash();
+ if(ROUTE.params.sev||ROUTE.params.type){for(const k in FDEF)F[k].clear();if(ROUTE.params.sev)ROUTE.params.sev.split(",").forEach(s=>F.sev.add(SEV[s]?SEV[s].name:s));if(ROUTE.params.type)ROUTE.params.type.split(",").forEach(t=>F.type.add(t));history.replaceState(null,"","#/alerts")}
+ document.querySelectorAll("main section").forEach(s=>s.classList.toggle("on",s.dataset.view===ROUTE.view));
+ document.querySelectorAll("[data-tab]").forEach(a=>a.toggleAttribute("aria-current",a.dataset.tab===ROUTE.view)||a.dataset.tab===ROUTE.view&&a.setAttribute("aria-current","page"));
+ document.title=`${VIEWS.find(v=>v[0]===ROUTE.view)[1]} · PH Hazard Feed`;
+ render();
+ if(ROUTE.params.event)scrollTo({top:0});else if(prev!==ROUTE.view)scrollTo({top:scrollMem[ROUTE.view]||0});
+}
+const tabsHTML=cls=>VIEWS.map(([k,l,ic])=>`<a href="#/${k}" data-tab="${k}">${icon(ic)}<span>${l}</span>${k==="alerts"?`<span class="badge" hidden></span>`:""}</a>`).join("");
+$("tabbar").innerHTML=tabsHTML();$("tabs-top").innerHTML=tabsHTML();
+document.querySelectorAll("[data-tab]").forEach(a=>a.addEventListener("click",()=>{if(a.dataset.tab===ROUTE.view&&!ROUTE.params.event)scrollTo({top:0,behavior:"smooth"})}));
+addEventListener("hashchange",route);
+
+// ---------- copy / download ----------
+function toast(m){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 const cell=v=>{let s=String(v??"").replace(/[\t\r\n]+/g," ");if(/^[=+\-@]/.test(s))s="'"+s;return s};
-async function copyText(txt,msg){
- try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();toast(ok?msg:"Copy was blocked by the browser")}
-}
-$("cp1").onclick=()=>{const rs=filtered();if(!rs.length){toast("No rows to copy");return}
- const head=COLS.map(c=>c[1]).join("\t");const body=rs.map(r=>COLS.map(([k])=>cell(r[k])).join("\t")).join("\n");
- copyText(head+"\n"+body,`Copied ${plural(rs.length,"row","rows")}`)};
-const toCSV=rs=>{const q=v=>{const s=cell(v);return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
- return "\ufeff"+[COLS.map(c=>q(c[1])).join(",")].concat(rs.map(r=>COLS.map(([k])=>q(r[k])).join(","))).join("\r\n")};
-$("cp2").onclick=()=>{if(!RUNS.length){toast("No runs to copy");return}
- const lines=["Run Time (UTC)\tMode\tNew Rows\tSummary\tSources Not Reached\tEmail"].concat(RUNS.map(r=>[r.at,r.mode,+r.newCount||0,r.summary,(r.warnings||[]).map(w=>w.source).join(", "),r.emailed?"Sent":r.emailNote].map(cell).join("\t")));copyText(lines.join("\n"),`Copied ${plural(RUNS.length,"run","runs")}`)};
-// ---- Active hazards: the latest bulletin of each open event ----
-function activeRows(){
- const by=new Map();ROWS.forEach(r=>{if(!isOpen(r))return;if(!by.has(r.id))by.set(r.id,[]);by.get(r.id).push(r)});
- const out=[];const k=r=>((parseDT(r.issued)||{k:0}).k);
- by.forEach(rs=>{const top=Math.max(...rs.map(k));const bn=(rs.find(r=>k(r)===top)||{}).bn;rs.filter(r=>k(r)===top&&r.bn===bn).forEach(r=>out.push(r))});
- return out.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:(+a.pt||0)-(+b.pt||0));
-}
+async function copyText(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();toast(ok?msg:"Copy was blocked by the browser")}}
+const copyRows=(rs,msg)=>copyText(COLS.map(c=>c[1]).join("\t")+"\n"+rs.map(r=>COLS.map(([k])=>cell(r[k])).join("\t")).join("\n"),msg);
+$("cp1").onclick=()=>{const rs=items();if(!rs.length){toast("No rows to copy");return}copyRows(rs,`Copied ${plural(rs.length,"row","rows")}`)};
+const toCSV=rs=>{const q=v=>{const s=cell(v);return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};return"﻿"+[COLS.map(c=>q(c[1])).join(",")].concat(rs.map(r=>COLS.map(([k])=>q(r[k])).join(","))).join("\r\n")};
+$("dl").onclick=()=>{const rs=items();if(!rs.length){toast("No rows to download");return}const a=document.createElement("a"),d=new Date(),p=n=>String(n).padStart(2,"0");a.href=URL.createObjectURL(new Blob([toCSV(rs)],{type:"text/csv"}));a.download=`rawHazard_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+$("cp2").onclick=()=>{if(!RUNS.length){toast("No runs to copy");return}copyText(["Run Time (UTC)\tMode\tNew Rows\tSummary\tSources Not Reached\tEmail"].concat(RUNS.map(r=>[r.at,r.mode,+r.newCount||0,r.summary,(r.warnings||[]).map(w=>w.source).join(", "),r.emailed?"Sent":r.emailNote].map(cell).join("\t"))).join("\n"),`Copied ${plural(RUNS.length,"run","runs")}`)};
+$("cp-near").onclick=()=>{if(!NEAR.length){toast("Nothing to copy");return}copyText(["Warning Level\tEvent\tEvent ID\tSite\tDistance km\tIn Impact Radius"].concat(NEAR.map(({e,n})=>[SEV[e.sev].name,e.nm.t,e.id,n.site,n.text?0:Math.round(n.km),n.inside?"Yes":"No"].map(cell).join("\t"))).join("\n"),`Copied ${plural(NEAR.length,"row","rows")}`)};
 
-// ---- Repo, plan limit and on-demand email (GitHub Actions) ----
-// owner.github.io/repo/ -> owner/repo; anything else (file://, preview) -> the fallback.
-const REPO=(()=>{const h=location.hostname,m=/^([^.]+)\.github\.io$/i.exec(h),seg=location.pathname.split("/").filter(Boolean)[0];return m&&seg?`${m[1]}/${seg}`:"riodecz317/ph-hazard-feed"})();
-const WF_URL=`https://github.com/${REPO}/actions/workflows/screen.yml`;
-let PLAN={used:null,limit:null,refused:0,src:""};
+// ---------- GitHub links, plan ----------
+const REPO=(()=>{const m=/^([^.]+)\.github\.io$/i.exec(location.hostname),seg=location.pathname.split("/").filter(Boolean)[0];return m&&seg?`${m[1]}/${seg}`:"riodecz317/ph-hazard-feed"})();
+$("wf").href=`https://github.com/${REPO}/actions/workflows/screen.yml`;$("plan-edit").href=`https://github.com/${REPO}/edit/main/config/plan.json`;
+$("rep").href=`https://github.com/${REPO}/issues/new?template=outage.yml`;$("openout").href=`https://github.com/${REPO}/issues?q=is%3Aissue+is%3Aopen+label%3Aoutage`;
+$("reqc").onclick=()=>{if(confirm("Request a Claude outage update?\n\nThis starts a Claude run that uses Claude usage. GitHub opens the request form; submit it there."))window.open(`https://github.com/${REPO}/issues/new?template=outage-request.yml`,"_blank","noopener")};
+if(navigator.standalone)$("standalone-note").hidden=false;
 const weekStartUTC=()=>{const d=new Date();const s=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));s.setUTCDate(s.getUTCDate()-((s.getUTCDay()+6)%7));return s};
 async function loadPlan(){
  try{const p=await (await fetch("config/plan.json",{cache:"no-store"})).json();PLAN.limit=+p.weekly_limit||null}catch(e){}
- // Live count from the public GitHub API (60 calls an hour per visitor, no key needed).
- try{
-  const ws=weekStartUTC().toISOString().slice(0,19)+"Z";
-  const r=await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/screen.yml/runs?event=schedule&per_page=1&created=%3E%3D${ws}`);
-  if(!r.ok)throw 0;const n=+(await r.json()).total_count||0;
-  PLAN.used=PLAN.limit?Math.min(n,PLAN.limit):n;PLAN.refused=PLAN.limit?Math.max(0,n-PLAN.limit):0;PLAN.src="live";
- }catch(e){ // fall back to the last logged run's count
-  const x=RUNS.find(r=>r.plan&&r.plan.used!=null&&r.plan.weekStart===weekStartUTC().toISOString().slice(0,10));
-  if(x){PLAN.used=Math.min(x.plan.used,PLAN.limit||x.plan.used);PLAN.src="log"}
- }
- renderPlan();renderStrip();
+ const x=RUNS.find(r=>r.plan&&r.plan.used!=null&&r.plan.weekStart===weekStartUTC().toISOString().slice(0,10));
+ if(x)PLAN.used=Math.min(x.plan.used,PLAN.limit||x.plan.used);
+ renderPlan();
 }
 function renderPlan(){
- const used=PLAN.used,lim=PLAN.limit,pct=used!=null&&lim?Math.min(100,used/lim*100):0;
- const reset=new Date(weekStartUTC().getTime()+7*864e5);
- $("plan-n").textContent=used==null?"–":`${used.toLocaleString()} of ${lim?lim.toLocaleString():"–"}`;
- $("plan-bar").style.width=pct+"%";$("plan-bar").className=used!=null&&lim&&used>=lim?"over":"";
- $("plan-note").textContent=(used==null?"This week's count couldn't be read yet. ":"")+
-  (used!=null&&lim&&used>=lim?`Limit reached: scheduled runs stop until ${reset.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})} (Monday 00:00 UTC). Email Update Now still works. `:`Resets ${reset.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})} (Monday 00:00 UTC). `)+
-  (PLAN.refused?`${plural(PLAN.refused,"scheduled run was","scheduled runs were")} refused this week. `:"")+
-  `Hourly timer runs count; manual runs never do. Change the limit in config/plan.json.`+(PLAN.src==="log"?" Count taken from the run log.":"");
+ const used=PLAN.used,lim=PLAN.limit,pct=used!=null&&lim?Math.min(100,used/lim*100):0,reset=new Date(weekStartUTC().getTime()+7*864e5);
+ $("plan-n").textContent=used==null?"–":`${used} of ${lim||"–"}`;$("plan-bar").style.width=pct+"%";$("plan-bar").className=used!=null&&lim&&used>=lim?"over":"";
+ $("plan-note").textContent=(used==null?"This week's count appears after the next logged run. ":"")+`Resets ${reset.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})} (Monday 00:00 UTC). Hourly timer runs count; manual runs never do.`;
 }
-$("wf").href=WF_URL;$("rep").href=`https://github.com/${REPO}/issues/new?template=outage.yml`;$("reqc").href=`https://github.com/${REPO}/issues/new?template=outage-request.yml`;$("openout").href=`https://github.com/${REPO}/issues?q=is%3Aissue+is%3Aopen+label%3Aoutage`;$("plan-edit").href=`https://github.com/${REPO}/edit/main/config/plan.json`;
 
-// ---- Downloads ----
-$("dl").hidden=false;
-$("dl").onclick=()=>{const rs=filtered();if(!rs.length){toast("No rows to download");return}
- const a=document.createElement("a"),d=new Date(),p=n=>String(n).padStart(2,"0");
- a.href=URL.createObjectURL(new Blob([toCSV(rs)],{type:"text/csv"}));a.download=`rawHazard_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.csv`;
- document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
-
-// ---- Load data/rawHazard.csv and data/runs.json (same origin; missing files = empty state) ----
-function parseCSV(text){
- const out=[];let row=[],f="",q=false;
- for(let i=0;i<text.length;i++){const c=text[i];
-  if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
-  else if(c==='"')q=true;else if(c===","){row.push(f);f=""}
-  else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(f);f="";if(row.length>1||row[0]!=="")out.push(row);row=[]}
-  else f+=c}
- if(f!==""||row.length){row.push(f);out.push(row)}
- return out;
-}
-let DATA_ERR="";
-render();
-(async()=>{
- const get=async u=>{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r};
- let csvRows=[];
- try{
-  const t=(await (await get("data/rawHazard.csv")).text()).replace(/^﻿/,"");
-  const a=parseCSV(t),head=a.shift()||[],idx=COLS.map(([,l])=>head.indexOf(l));
-  if(idx.every(i=>i<0))throw new Error("header");
-  csvRows=a.map((cells,n)=>{const o={_n:n};COLS.forEach(([k],j)=>{if(idx[j]>=0&&cells[idx[j]])o[k]=cells[idx[j]]});return o});
- }catch(e){DATA_ERR="No rows file yet"}
- try{const j=await (await get("data/runs.json")).json();RUNS=Array.isArray(j)?j:[]}catch(e){RUNS=[]}
- RUNS.forEach(x=>x._label=`${etFmt(x.at)} · ${titleCase(x.mode||"run")}`);
- // Each logged run says which CSV rows it appended (rows_from..rows_to), so the Run filter works
- // without adding a column to the 23-column sheet.
+// ---------- data ----------
+function parseCSV(text){const out=[];let row=[],f="",q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(f);f="";if(row.length>1||row[0]!=="")out.push(row);row=[]}else f+=c}if(f!==""||row.length){row.push(f);out.push(row)}return out}
+function ingest(csvText,runs){
+ RUNS=Array.isArray(runs)?runs:[];RUNS.forEach(x=>x._label=`${etFmt(x.at)} · ${titleCase(x.mode||"run")}`);
+ const a=parseCSV((csvText||"").replace(/^﻿/,"")),head=a.shift()||[],idx=COLS.map(([,l])=>head.indexOf(l));
  const owner=n=>RUNS.find(x=>x.rows_from!=null&&n>=x.rows_from&&n<x.rows_to);
- const tmp=new Map();
- csvRows.forEach(r=>{const run=owner(r._n);const key=run?run._label:"(before the run log)";if(!tmp.has(key))tmp.set(key,{_label:key,at:run?run.at:"",rows:[]});tmp.get(key).rows.push(r)});
- // rebuild() expects RUNS[].rows; keep the log list separate from the row groups
- LOG=RUNS;RUNS=[...tmp.values()].sort((a,b)=>a.at<b.at?1:-1);
- loaded=true;rebuild();RUNS=LOG;render();
- loadPlan();
-})();
+ ROWS=a.map((cells,n)=>{const o={_n:n};COLS.forEach(([k],j)=>{o[k]=idx[j]>=0?(cells[idx[j]]||""):""});const run=owner(n);o._run=run?run._label:"";return o}).filter(r=>r.id);
+ build();
+}
+let lastLoad=0;
+async function load(){
+ lastLoad=Date.now();
+ const get=async u=>{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r};
+ let csv=null,runs=null;DATA_NOTE="";
+ try{csv=await (await get("data/rawHazard.csv")).text()}catch(e){}
+ try{runs=await (await get("data/runs.json")).json()}catch(e){}
+ if(csv!=null){try{localStorage.setItem("phf_csv",csv);localStorage.setItem("phf_runs",JSON.stringify(runs||[]))}catch(e){}}
+ else{csv=localStorage.getItem("phf_csv");try{runs=JSON.parse(localStorage.getItem("phf_runs")||"[]")}catch(e){runs=[]}DATA_NOTE=csv?"Offline":"No data yet"}
+ ingest(csv||"",runs||[]);loaded=true;render();loadPlan();
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-lastLoad>60000)load()});
+route();load();
 }
 </script>
 </body></html>
