@@ -55,7 +55,8 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 ## Everyday use
 
 - **Email an update now:** open the page's *Email Update Now* button (or Actions → *screen* → **Run workflow**, mode **email** → **Run workflow**). It emails the latest row of every open event, then does a normal screening. Manual runs never count against the plan and still run when the limit is reached.
-- **Scheduled emails:** only when a run added rows (a new event, a status or signal change, or an event cleared). Subject `PH Hazard update — <n> new/changed (<date>)`; the body has one card per hazard with a **View in the feed** link that opens that event on the page (`#/alerts?event=<Event ID>`), and the rows are attached as an .xlsx file.
+- **Daily morning summary:** the first check after 6:40 AM US Eastern (7:40 PM Manila, or 6:40 PM in US summer time) emails the latest row of every open hazard, even when nothing changed, with the rows attached. If that slot is skipped, the next check before noon ET sends it. It is sent once a day.
+- **Other scheduled emails:** only when a run added rows (a new event, a status or signal change, or an event cleared). Subject `PH Hazard update — <n> new/changed (<date>)`; the body has one card per hazard with a **View in the feed** link that opens that event on the page (`#/alerts?event=<Event ID>`), and the rows are attached as an .xlsx file.
 - **Change recipients:** edit the `ALERT_TO` secret.
 - **Change the weekly plan limit:** edit `config/plan.json` (the page's *Change Limit* button opens it). Scheduled runs past the limit stop at the plan check, and only the first refusal of the week is logged, so a full week adds no commits. The count is read from the GitHub API, so there is no counter file to commit.
 - **Copy rows to Excel:** filter, then **Copy Filtered Rows**. You get all 23 columns, ready to paste under the last row of rawHazard.

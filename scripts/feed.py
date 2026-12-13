@@ -531,6 +531,11 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
     if what.startswith("active"):
         title = f"{n} active hazard{'s' if n != 1 else ''}"
         intro = f"Sent on demand, {local:%b %d, %Y %I:%M %p} PHT: the latest row of every open event."
+    elif what.startswith("morning"):
+        title = f"{n} active hazard{'s' if n != 1 else ''}" if n else "No active hazards"
+        intro = (f"Daily morning summary, {local:%b %d, %Y %I:%M %p} PHT: the latest row of every open event"
+                 + (f" ({what.split('|', 1)[1]})." if "|" in what else ".")
+                 + ("" if n else " Nothing is open in the feed right now; the hourly checks go on."))
     else:
         opened = sum(r.get("Status") != "Cleared" for r in rows)
         title = f"{n} new or changed row{'s' if n != 1 else ''}"
@@ -540,7 +545,8 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
     attach = f"rawHazard_{local:%Y%m%d_%H%M}.xlsx"
     text, html_body = emailfmt.build(rows, title, intro, pages_url(), attach)
     msg = EmailMessage()
-    msg["Subject"] = f"PH Hazard update — {n} {what} ({local:%Y-%m-%d})"
+    msg["Subject"] = (f"PH Hazard morning summary — {n} active ({local:%Y-%m-%d})" if what.startswith("morning")
+                      else f"PH Hazard update — {n} {what} ({local:%Y-%m-%d})")
     msg["From"], msg["To"] = user, ", ".join(to)
     msg.set_content(text)
     msg.add_alternative(html_body, subtype="html")
@@ -691,8 +697,18 @@ def main() -> int:
                         else "No new or changed rows.")
     print(entry["summary"])
 
-    # email: scheduled -> only when something changed; manual -> always, with the open hazards
-    if mode == "manual":
+    # email: manual -> always, with the open hazards; the first scheduled run of the US Eastern
+    # morning (the 6:40 AM sweep, or a later one before noon if that slot was skipped) -> a daily
+    # summary of the open hazards, even when nothing changed; other scheduled runs -> only when
+    # something changed. The summary includes any rows this run added, so it replaces that email.
+    et_day = f"{us_eastern(NOW):%Y-%m-%d}"
+    digest_due = (mode == "scheduled" and 6 <= us_eastern(NOW - timedelta(minutes=40)).hour < 12
+                  and not any(r.get("digest") and f"{us_eastern(datetime.fromisoformat(r['at'])):%Y-%m-%d}" == et_day for r in runs))
+    if digest_due:
+        rows = [r for r in latest_by_event(existing + new).values() if r["Status"] != "Cleared"]
+        ok, note = send_email(rows, "morning summary" + (f"|{len(new)} new or changed since the last check" if new else ""))
+        entry["digest"] = ok
+    elif mode == "manual":
         rows = [r for r in latest_by_event(existing + new).values() if r["Status"] != "Cleared"]
         ok, note = send_email(rows, "active hazards (on demand)")
     elif new:
@@ -709,9 +725,8 @@ def main() -> int:
     warned = {w["source"] for w in entry["warnings"]}
     warned_before = {w["source"] for w in runs[0].get("warnings", [])} if runs else set()
     # A sweep is logged once per slot, even if the timer and GitHub's own schedule both ran it.
-    et_day = f"{us_eastern(NOW):%Y-%m-%d}"
     sweep_logged = sweep and any(r.get("mode") == sweep and f"{us_eastern(datetime.fromisoformat(r['at'])):%Y-%m-%d}" == et_day for r in runs)
-    if (new or (sweep and not sweep_logged) or warned != warned_before or mode == "manual" or prev_at is None
+    if (new or entry.get("digest") or (sweep and not sweep_logged) or warned != warned_before or mode == "manual" or prev_at is None
             or NOW - prev_at > timedelta(days=6)):
         write_runs(runs, entry)
     return 0
