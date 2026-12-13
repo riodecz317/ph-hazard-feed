@@ -1,5 +1,19 @@
 [
  {
+  "at": "2026-12-13T01:33:24+00:00",
+  "mode": "manual",
+  "newCount": 0,
+  "warnings": [],
+  "emailed": false,
+  "emailNote": "Email failed: SMTPServerDisconnected",
+  "plan": {
+   "used": null,
+   "limit": 168,
+   "weekStart": "2026-12-07"
+  },
+  "summary": "No new or changed rows."
+ },
+ {
   "at": "2026-12-13T00:46:28+00:00",
   "mode": "manual",
   "newCount": 0,
