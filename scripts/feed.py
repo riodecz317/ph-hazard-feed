@@ -470,19 +470,33 @@ def week_start(d: datetime) -> datetime:
     return (d - timedelta(days=d.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+TIMER_TITLE = "Timer run"  # run-name the workflow gives to runs started by the external timer
+
+
 def scheduled_runs_this_week() -> int | None:
-    """Count this week's scheduled runs (this one included) from the GitHub API, so the
-    counter needs no file and no commit. None when it can't be read."""
+    """Count this week's automatic runs (this one included) from the GitHub API, so the
+    counter needs no file and no commit: GitHub's own schedule runs plus the external
+    timer's runs (workflow_dispatch with mode=scheduled, titled TIMER_TITLE).
+    None when it can't be read."""
     repo, token = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
     if not repo:
         return None
-    url = (f"https://api.github.com/repos/{repo}/actions/workflows/screen.yml/runs"
-           f"?event=schedule&per_page=1&created=%3E%3D{week_start(NOW):%Y-%m-%dT%H:%M:%SZ}")
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": UA,
-                                               **({"Authorization": f"Bearer {token}"} if token else {})})
+    since = f"created=%3E%3D{week_start(NOW):%Y-%m-%dT%H:%M:%SZ}"
+    base = f"https://api.github.com/repos/{repo}/actions/workflows/screen.yml/runs?{since}"
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": UA,
+               **({"Authorization": f"Bearer {token}"} if token else {})}
+
+    def get(url):
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT) as r:
+            return json.load(r)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            return int(json.load(r).get("total_count", 0))
+        n = int(get(base + "&event=schedule&per_page=1").get("total_count", 0))
+        for page in range(1, 5):  # at most 400 manual/timer runs a week
+            runs = get(base + f"&event=workflow_dispatch&per_page=100&page={page}").get("workflow_runs", [])
+            n += sum(r.get("display_title") == TIMER_TITLE for r in runs)
+            if len(runs) < 100:
+                break
+        return n
     except Exception as e:
         print(f"warning: could not count runs: {e}")
         return None
@@ -654,7 +668,10 @@ def main() -> int:
     prev_at = datetime.fromisoformat(runs[0]["at"]) if runs else None
     warned = {w["source"] for w in entry["warnings"]}
     warned_before = {w["source"] for w in runs[0].get("warnings", [])} if runs else set()
-    if (new or sweep or warned != warned_before or mode == "manual" or prev_at is None
+    # A sweep is logged once per slot, even if the timer and GitHub's own schedule both ran it.
+    et_day = f"{us_eastern(NOW):%Y-%m-%d}"
+    sweep_logged = sweep and any(r.get("mode") == sweep and f"{us_eastern(datetime.fromisoformat(r['at'])):%Y-%m-%d}" == et_day for r in runs)
+    if (new or (sweep and not sweep_logged) or warned != warned_before or mode == "manual" or prev_at is None
             or NOW - prev_at > timedelta(days=6)):
         write_runs(runs, entry)
     return 0

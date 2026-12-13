@@ -6,10 +6,20 @@ name: screen
 # Also runs from the "Run workflow" button (on-demand email; never counts against the
 # weekly plan), when a Report Outage issue is opened, reopened or closed, and when a
 # requested Claude outage update pushes rows to data/inbox.csv.
+# The external timer (cron-job.org, see README) starts the workflow hourly through the API
+# with mode=scheduled, because GitHub's own schedule often skips runs. GitHub's schedule
+# stays on as a backup; a duplicate run finds nothing new.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'scheduled' && 'Timer run' || '' }}
 on:
   schedule:
     - cron: "40 * * * *"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "email = send the active hazards now; scheduled = a normal automatic run (used by the timer)"
+        type: choice
+        options: [email, scheduled]
+        default: email
   issues:
     types: [opened, reopened, closed]
   # A requested Claude outage update pushes its rows to data/inbox.csv; GitHub adds and emails them.
@@ -51,7 +61,7 @@ jobs:
 
       - name: Fetch, append, plan check, email
         env:
-          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || (github.event_name == 'issues' || github.event_name == 'push') && 'report' || 'scheduled' }}
+          RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'scheduled' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || (github.event_name == 'issues' || github.event_name == 'push') && 'report' || 'scheduled' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
@@ -68,7 +78,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'outage report' || github.event_name == 'push' && 'claude outage update' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -m "data: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'scheduled' && 'timer' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'issues' && 'outage report' || github.event_name == 'push' && 'claude outage update' || 'scheduled' }} run $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3; do
             git pull --rebase --quiet && git push && exit 0
             sleep 5

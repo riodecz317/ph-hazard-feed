@@ -8,7 +8,7 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 |---|---|
 | Storms, earthquakes, volcanoes | Fetched automatically every hour from GDACS, PAGASA, USGS and PHIVOLCS |
 | Power, internet, system outages | Reported with the **Report Outage** form (a GitHub issue): opening it adds an Active row, closing it adds the Cleared row. There is no free automatic source: NGCP blocks automated readers and Meralco's advisories need JavaScript. |
-| Schedule | Hourly at minute 40. The 6:40 AM and 11:40 AM US Eastern runs are the daily sweeps and are always logged. Hourly costs nothing on a public repo, so every hour is a full check (no separate calamity mode). GitHub may start a scheduled run 5 to 30 minutes late. |
+| Schedule | Hourly at minute 40, started by a free external timer (cron-job.org, set up below) because GitHub's own schedule skipped most runs (3 of about 54 in the first two days). GitHub's schedule stays on as a backup. The 6:40 AM and 11:40 AM US Eastern runs are the daily sweeps, logged once each. Hourly costs nothing on a public repo, so every hour is a full check (no separate calamity mode). |
 | Claude outage update | **On request only.** The page's **Request Claude Outage Update** opens a short GitHub issue (label `outage-request`); when the owner opens one, a Claude cloud task ([PH Hazard Feed Outage Update](https://claude.ai/code/routines/trig_011mmcoZ5Schj3f5nYj25Zkd)) searches utility and ISP advisories, follows `OUTAGE_REQUEST.md`, appends rows to `data/inbox.csv` and pushes a commit that closes the request. The push makes GitHub add and email the rows. It uses Claude usage only when requested (Sonnet model) and has no schedule. |
 | Email | Only when rows are added; plus **Email Update Now** on demand |
 | Cost | $0 |
@@ -42,11 +42,19 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
    - Optional variable `PAGES_URL` if the page lives somewhere else. Other mail providers: also set `SMTP_HOST` / `SMTP_PORT` in the workflow (SSL, port 465).
 4. **If the first run can't push:** Settings → Actions → General → Workflow permissions → *Read and write permissions* (the workflow already asks for write access; an organization policy can block it).
 5. **First run:** Actions → *screen* → **Run workflow**. It fills `data/` and emails the active hazards.
-6. **People who report outages** must be the owner or a collaborator (Settings → Collaborators → Add people). Reports from anyone else are ignored, because the repo is public.
+6. **Hourly timer** (free, about 5 minutes):
+   1. GitHub → your picture → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token. Name `ph-hazard-feed timer`; expiration 1 year (put a reminder in your calendar to renew it); Repository access: *Only select repositories* → `ph-hazard-feed`; Permissions → Repository → **Actions: Read and write**. Copy the token. It can only start or cancel this repo's workflows.
+   2. Sign up free at **cron-job.org** → Create cronjob:
+      - URL: `https://api.github.com/repos/riodecz317/ph-hazard-feed/actions/workflows/screen.yml/dispatches`
+      - Schedule: *Custom*, every hour at minute **40**
+      - Advanced → Request method **POST**; Headers: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`; Request body: `{"ref":"main","inputs":{"mode":"scheduled"}}`
+      - Turn on *Notify me when the job fails*.
+   3. Press **Test run**: the answer should be `204`, and Actions shows a run named **Timer run**.
+7. **People who report outages** must be the owner or a collaborator (Settings → Collaborators → Add people). Reports from anyone else are ignored, because the repo is public.
 
 ## Everyday use
 
-- **Email an update now:** open the page's *Email Update Now* button (or Actions → *screen* → **Run workflow** → **Run workflow**). It emails the latest row of every open event, then does a normal screening. Manual runs never count against the plan and still run when the limit is reached.
+- **Email an update now:** open the page's *Email Update Now* button (or Actions → *screen* → **Run workflow**, mode **email** → **Run workflow**). It emails the latest row of every open event, then does a normal screening. Manual runs never count against the plan and still run when the limit is reached.
 - **Scheduled emails:** only when a run added rows (a new event, a status or signal change, or an event cleared). Subject `PH Hazard update — <n> new/changed (<date>)`; the body is a tab-separated block that pastes into Excel as columns, plus the page link.
 - **Change recipients:** edit the `ALERT_TO` secret.
 - **Change the weekly plan limit:** edit `config/plan.json` (the page's *Change Limit* button opens it). Scheduled runs past the limit stop at the plan check, and only the first refusal of the week is logged, so a full week adds no commits. The count is read from the GitHub API, so there is no counter file to commit.
