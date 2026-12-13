@@ -521,7 +521,7 @@ def pages_url() -> str:
 
 
 def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
-    to, user, pw = recipients(), os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASS")
+    to, user, pw = recipients(), (os.environ.get("SMTP_USER") or "").strip(), os.environ.get("SMTP_PASS") or ""
     if not to:
         return False, "No recipients (set the ALERT_TO secret)"
     if not (user and pw):
@@ -533,14 +533,33 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
         f"{len(rows)} rawHazard rows: {what}. Paste the block below under the last row of the "
         f"rawHazard sheet (it is tab-separated, so it lands in columns).\n\n{tsv(rows)}\n\n"
         f"Open the feed: {pages_url()}\n")
-    try:
-        host, port = os.environ.get("SMTP_HOST", "smtp.gmail.com"), int(os.environ.get("SMTP_PORT", "465"))
-        with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30) as s:
-            s.login(user, pw)
-            s.send_message(msg)
-        return True, f"Sent to {len(to)} address(es)"
-    except Exception as e:
-        return False, f"Email failed: {type(e).__name__}"
+    host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
+    user, pw = user.strip(), pw.replace(" ", "").strip()  # app passwords are shown with spaces
+    errors = []
+    # Gmail: SSL on 465 first, then STARTTLS on 587 (some networks drop one of them).
+    for port, mode in ((int(os.environ.get("SMTP_PORT") or 465), "ssl"), (587, "starttls")):
+        try:
+            if mode == "ssl":
+                s = smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30)
+            else:
+                s = smtplib.SMTP(host, port, timeout=30)
+                s.ehlo()
+                s.starttls(context=ssl.create_default_context())
+                s.ehlo()
+            with s:
+                s.login(user, pw)
+                s.send_message(msg)
+            return True, f"Sent to {len(to)} address(es)"
+        except smtplib.SMTPAuthenticationError as e:
+            # Gmail's answer, never the password: usually "Application-specific password required"
+            # or "Username and Password not accepted"
+            detail = e.smtp_error.decode(errors="replace") if isinstance(e.smtp_error, bytes) else str(e.smtp_error)
+            print(f"email: login refused on {host}:{port}: {e.smtp_code} {detail}")
+            return False, f"Email failed: Gmail refused the login ({e.smtp_code}); check SMTP_USER and the app password"
+        except Exception as e:
+            errors.append(f"{port}/{mode}: {type(e).__name__}: {e}")
+            print(f"email: {host}:{port} ({mode}) failed: {type(e).__name__}: {e}")
+    return False, "Email failed: " + "; ".join(errors)[:200]
 
 
 # --------------------------------------------------------------------------- schedule
