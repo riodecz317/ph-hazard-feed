@@ -536,18 +536,26 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
     host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
     user, pw = user.strip(), pw.replace(" ", "").strip()  # app passwords are shown with spaces
     errors = []
+    # Format checks only (no values): the usual causes of a refused or dropped login.
+    print(f"email: SMTP_USER looks like a plain address: {bool(re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[a-z]{2,}', user, re.I))}; "
+          f"SMTP_PASS is 16 letters (app-password format): {bool(re.fullmatch(r'[a-z]{16}', pw, re.I))}; recipients: {len(to)}")
     # Gmail: SSL on 465 first, then STARTTLS on 587 (some networks drop one of them).
     for port, mode in ((int(os.environ.get("SMTP_PORT") or 465), "ssl"), (587, "starttls")):
+        stage = "connect"
         try:
             if mode == "ssl":
                 s = smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30)
             else:
                 s = smtplib.SMTP(host, port, timeout=30)
+                stage = "ehlo"
                 s.ehlo()
+                stage = "starttls"
                 s.starttls(context=ssl.create_default_context())
                 s.ehlo()
             with s:
+                stage = "login"
                 s.login(user, pw)
+                stage = "send"
                 s.send_message(msg)
             return True, f"Sent to {len(to)} address(es)"
         except smtplib.SMTPAuthenticationError as e:
@@ -557,8 +565,8 @@ def send_email(rows: list[dict], what: str) -> tuple[bool, str]:
             print(f"email: login refused on {host}:{port}: {e.smtp_code} {detail}")
             return False, f"Email failed: Gmail refused the login ({e.smtp_code}); check SMTP_USER and the app password"
         except Exception as e:
-            errors.append(f"{port}/{mode}: {type(e).__name__}: {e}")
-            print(f"email: {host}:{port} ({mode}) failed: {type(e).__name__}: {e}")
+            errors.append(f"{port}/{mode} at {stage}: {type(e).__name__}")
+            print(f"email: {host}:{port} ({mode}) failed at {stage}: {type(e).__name__}: {e}")
     return False, "Email failed: " + "; ".join(errors)[:200]
 
 
