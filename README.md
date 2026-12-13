@@ -25,7 +25,8 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 | `data/inbox.csv` | Outage rows from reports (append-only; each line is added to the feed once). |
 | `data/runs.json` | Run log (last 200): new rows, sources not reached, email result, plan count. |
 | `config/plan.json` | `{"weekly_limit": 168}`: how many scheduled runs may run per week (Monday 00:00 UTC to Monday). 168 = every hour all week. |
-| `index.html` | The page, laid out like the Clinical Heatmap's BCP map (same slate and sage colours, Sora and Heebo fonts embedded): a sidebar of views and tools on desktop and a bottom tab bar on phones. **Overview**: the shared filter pills, a map of the hazards with call-outs, impact rings and the Quezon City, Muntinlupa and Iloilo City sites (zoom, fit, drag), a rail of Act Now / Prepare / Monitor / Near Our Sites tiles that filter the page, and the Hazards to Check list. **Alerts** (latest row per event or all rows, event detail, Copy, Download CSV), **Outages**, **Run Log** (with the weekly plan and Email Update Now), **More**. Reads the files above; keeps the last copy for offline use. |
+| `index.html` | The app: one vanilla HTML file, mobile first, light mode, no libraries or outside fonts. A navy app bar and five tabs (a bottom tab bar on phones, in the app bar on desktop). **Home**: the current situation (worst feed level and what to do), Critical / High / Active counts, View Map, View Alerts and Report Outage buttons, Priority Alerts, Nearby Hazards (our three sites, and near you if you share your location), Latest Hazard Updates and when the data was last updated. **Map**: the Philippines with every active hazard coloured by level, impact radius, our sites and your location; hazard-type chips, Near Me, zoom, pinch, drag, fit and My Location; tap a marker for a panel with what to do and View Details. **Alerts**: level chips (Critical, High, Moderate, Advisory, Cleared), All / Active / Critical / Near Me / Cleared, search and More Filters (multi-select, chips, Clear Filters), cards on phones and a table on desktop, Copy and CSV; each alert opens a details page (official level vs feed level, location, issued and latest update, affected areas, impact radius, source, status, what to do, Share Alert, history). **Report**: a short outage form that opens the GitHub Report Outage form already filled in (GPS can fill the nearest city), then shows the report's progress, plus existing reports read from GitHub and the Claude outage request. **More**: history, Copy and Export CSV, outage tools, Email Update Now, Weekly Plan and Run Log, Warning Level Guide, Data Sources, About and Install, Settings (nearby distance, text size, forget location, clear saved data). Keeps the last copy for offline use. |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Make the page installable as an app (Add to Home Screen, Install app) and open offline: the service worker fetches from the network first and serves the last good copy when offline. |
 | `app/` | The earlier claude.ai version of the page and its icons (no longer updated). |
 | `OUTAGE_REQUEST.md` | What the on-request Claude outage task does. Edit it to change the search; the task reads it every run. |
 | `data/outage_requests.json` | Log of Claude outage requests (rows added, sources read). |
@@ -63,8 +64,9 @@ It runs entirely on GitHub, free: GitHub Actions fetches and emails, GitHub Page
 
 ## On an iPhone
 
-- **Open the feed:** in Safari, then Share → **Add to Home Screen**; it opens like an app with its own icon.
-- **Report an outage:** the page's **Report Outage** button opens the form; close the issue when the outage ends (the **GitHub** iPhone app works well for this).
+- **Open the feed:** in Safari, then Share → **Add to Home Screen**; it opens like an app with its own icon. (Android: Chrome menu → **Install app**.)
+- **Report an outage:** the **Report** tab: fill in the short form and tap **Submit Report on GitHub**; GitHub opens with the answers filled in, tap **Create**. The Report tab then shows when GitHub received it and when it reached the feed. Close the issue when the outage ends (the **GitHub** iPhone app works well for this).
+- **Near Me:** tap **Use My Location** (Home), **Near Me** (Alerts or Map) or the target on the Map. The browser asks for permission only then; the location stays on the phone (More → Settings → Forget My Location).
 - **Email an update now:** the page's *Open Run Workflow on GitHub* → **Run workflow** twice. If GitHub's mobile view hides the button, tap **aA → Request Desktop Website**.
 - **Settings and secrets:** github.com in Safari with Request Desktop Website.
 
@@ -114,10 +116,12 @@ The PAGASA storm parser could not be tested against a live storm when it was wri
 
 ## Warning levels on the page
 
-The page's own guide, not an official warning. Change the rules in `severity()` in `index.html`.
+The app's own guide ("feed levels"), not an official warning: the page always shows the official PAGASA signal or PHIVOLCS alert level separately. Change the rules in `severity()` and the advice in `ADVICE` in `index.html`.
 
 | Level | When |
 |---|---|
-| **Act Now** | Storm Signal No. 3 to 5; volcano Alert Level 3 to 5; earthquake M6+, or M5+ at 70 km depth or less, or M4+ within 100 km of a site; tsunami; GDACS Red; an outage at a site with no restoration time or more than 4 hours away |
-| **Prepare** | Signal No. 2; Alert Level 2; earthquake M5 to 5.9; GDACS Orange; a shorter outage at a site, or an outage elsewhere |
-| **Monitor** | Everything else that is still open |
+| **Critical** | Storm Signal No. 3 to 5; volcano Alert Level 3 to 5; earthquake M6+, or M5+ at 70 km depth or less, or M4+ within 100 km of a site; tsunami; GDACS Red; an outage at a site with no restoration time or more than 4 hours away |
+| **High** | Signal No. 2; Alert Level 2; earthquake M5 to 5.9; GDACS Orange; a shorter outage at a site; a scheduled outage at a site |
+| **Moderate** | Signal No. 1; Alert Level 1; earthquake M4.5 to 4.9, or any within 200 km of a site; an unscheduled outage away from our sites |
+| **Advisory** | Anything else still open: smaller or distant earthquakes, storms without a signal, scheduled outages away from our sites |
+| **Cleared** | The source lowered it to normal, or the outage ended |
