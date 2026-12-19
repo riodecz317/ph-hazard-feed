@@ -1,5 +1,24 @@
 [
  {
+  "at": "2026-12-19T17:00:51+00:00",
+  "mode": "midday",
+  "newCount": 0,
+  "warnings": [
+   {
+    "source": "gdacs",
+    "warning": "URLError: <urlopen error timed out>"
+   }
+  ],
+  "emailed": false,
+  "emailNote": "Nothing new",
+  "plan": {
+   "used": 156,
+   "limit": 168,
+   "weekStart": "2026-12-14"
+  },
+  "summary": "No new or changed rows."
+ },
+ {
   "at": "2026-12-19T12:00:42+00:00",
   "mode": "morning",
   "newCount": 0,
