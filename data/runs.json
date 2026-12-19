@@ -1,5 +1,24 @@
 [
  {
+  "at": "2026-12-19T05:00:42+00:00",
+  "mode": "scheduled",
+  "newCount": 0,
+  "warnings": [
+   {
+    "source": "gdacs",
+    "warning": "RemoteDisconnected: Remote end closed connection without response"
+   }
+  ],
+  "emailed": false,
+  "emailNote": "Nothing new",
+  "plan": {
+   "used": 142,
+   "limit": 168,
+   "weekStart": "2026-12-14"
+  },
+  "summary": "No new or changed rows."
+ },
+ {
   "at": "2026-12-18T17:00:44+00:00",
   "mode": "midday",
   "newCount": 0,
