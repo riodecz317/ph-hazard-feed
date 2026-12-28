@@ -1,5 +1,19 @@
 [
  {
+  "at": "2026-12-28T17:00:49+00:00",
+  "mode": "midday",
+  "newCount": 0,
+  "warnings": [],
+  "emailed": false,
+  "emailNote": "Nothing new",
+  "plan": {
+   "used": 20,
+   "limit": 168,
+   "weekStart": "2026-12-28"
+  },
+  "summary": "No new or changed rows."
+ },
+ {
   "at": "2026-12-28T12:00:44+00:00",
   "mode": "morning",
   "newCount": 0,
