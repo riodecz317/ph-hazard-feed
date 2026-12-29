@@ -1,5 +1,20 @@
 [
  {
+  "at": "2026-12-29T12:00:49+00:00",
+  "mode": "morning",
+  "newCount": 0,
+  "warnings": [],
+  "emailed": true,
+  "emailNote": "Sent to 3 address(es)",
+  "plan": {
+   "used": 41,
+   "limit": 168,
+   "weekStart": "2026-12-28"
+  },
+  "summary": "No new or changed rows.",
+  "digest": true
+ },
+ {
   "at": "2026-12-29T04:01:01+00:00",
   "mode": "scheduled",
   "newCount": 0,
